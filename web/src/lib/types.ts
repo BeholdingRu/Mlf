@@ -231,6 +231,7 @@ export type SavedMealPlan = {
   user_id: string
   planned_on: string
   saved_meal_ids: string[]
+  product_items?: SavedMealItem[]
   detached_group_signature?: string | null
   created_at: string
 }

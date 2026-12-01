@@ -114,16 +114,32 @@ create table if not exists public.saved_meal_plans (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles (id) on delete cascade,
   planned_on date not null,
-  saved_meal_ids jsonb not null check (
-    jsonb_typeof(saved_meal_ids) = 'array'
-    and jsonb_array_length(saved_meal_ids) between 1 and 100
-  ),
+  saved_meal_ids jsonb not null default '[]'::jsonb,
+  product_items jsonb not null default '[]'::jsonb,
   detached_group_signature text,
   created_at timestamptz not null default now()
 );
 
 alter table public.saved_meal_plans
   add column if not exists detached_group_signature text;
+
+alter table public.saved_meal_plans
+  add column if not exists product_items jsonb not null default '[]'::jsonb;
+alter table public.saved_meal_plans
+  alter column saved_meal_ids set default '[]'::jsonb;
+alter table public.saved_meal_plans
+  drop constraint if exists saved_meal_plans_saved_meal_ids_check;
+alter table public.saved_meal_plans
+  drop constraint if exists saved_meal_plans_content_check;
+alter table public.saved_meal_plans
+  add constraint saved_meal_plans_content_check check (
+    case
+      when jsonb_typeof(saved_meal_ids) = 'array' and jsonb_typeof(product_items) = 'array' then
+        (jsonb_array_length(saved_meal_ids) between 1 and 100 and jsonb_array_length(product_items) = 0)
+        or (jsonb_array_length(saved_meal_ids) = 0 and jsonb_array_length(product_items) between 1 and 100)
+      else false
+    end
+  );
 
 create index if not exists saved_meal_plans_user_date_idx
   on public.saved_meal_plans (user_id, planned_on, created_at);
@@ -187,10 +203,12 @@ begin
     planned_on = excluded.planned_on,
     saved_meal_ids = excluded.saved_meal_ids,
     detached_group_signature = excluded.detached_group_signature
-  where public.saved_meal_plans.user_id = current_user_id;
+  where public.saved_meal_plans.user_id = current_user_id
+    and public.saved_meal_plans.product_items = '[]'::jsonb;
 
   delete from public.saved_meal_plans as plan
   where plan.user_id = current_user_id
+    and plan.product_items = '[]'::jsonb
     and plan.id = any(coalesce(removed_ids, '{}'::uuid[]))
     and not exists (
       select 1

@@ -5202,7 +5202,8 @@ nav {
 }
 
 .modal-content.meal-menu-plan-picker-modal {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   width: min(100%, 560px);
   max-width: 560px;
   max-height: calc(100dvh - 40px);
@@ -5212,6 +5213,7 @@ nav {
 
 .meal-menu-plan-picker-modal-head {
   display: flex;
+  flex-shrink: 0;
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
@@ -5227,6 +5229,7 @@ nav {
 
 .meal-menu-plan-picker-filters {
   display: grid;
+  flex-shrink: 0;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   width: 100%;
 }
@@ -5245,7 +5248,45 @@ nav {
 
 .meal-menu-plan-picker-modal-actions {
   display: flex;
-  justify-content: flex-end;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.meal-menu-plan-product-search {
+  display: grid;
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+.meal-menu-plan-product-search input {
+  width: 100%;
+  min-width: 0;
+}
+
+.meal-menu-plan-product-weights {
+  display: grid;
+  min-height: 0;
+  max-height: 160px;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.meal-menu-plan-product-weight {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 90px auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.meal-menu-plan-product-weight > span:first-child {
+  overflow-wrap: anywhere;
+}
+
+.meal-menu-plan-product-weight input {
+  width: 100%;
+  min-width: 0;
 }
 
 .meal-menu-plan-picker-option {

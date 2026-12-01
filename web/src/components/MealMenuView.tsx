@@ -294,6 +294,29 @@ function normalizeProductName(value: string): string {
   return value.trim().toLocaleLowerCase('ru-RU')
 }
 
+function getPlannedMeals(
+  plan: SavedMealPlan,
+  mealMap: ReadonlyMap<string, SavedMeal>,
+  productMap: ReadonlyMap<string, SavedProduct>,
+): SavedMeal[] {
+  if (plan.product_items?.length) {
+    return [{
+      id: `planned-product:${plan.id}`,
+      user_id: plan.user_id,
+      name: plan.product_items.map((item) => (
+        productMap.get(item.saved_product_id)?.name ?? 'Удалённый продукт'
+      )).join(', '),
+      items: plan.product_items,
+      filter_id: null,
+      created_at: plan.created_at,
+    }]
+  }
+  return plan.saved_meal_ids.flatMap((id) => {
+    const meal = mealMap.get(id)
+    return meal ? [meal] : []
+  })
+}
+
 function getAvailableMealFilterId(
   filterId: string | null,
   filters: SavedMealFilter[],
@@ -1055,12 +1078,14 @@ function PlannerMealEditor({
   meal,
   filters,
   productMap,
+  productPlan = false,
   onSave,
   onClose,
 }: {
   meal: SavedMeal
   filters: SavedMealFilter[]
   productMap: ReadonlyMap<string, SavedProduct>
+  productPlan?: boolean
   onSave: (name: string, items: SavedMealItem[], filterId: string | null) => Promise<void>
   onClose: () => void
 }) {
@@ -1155,31 +1180,37 @@ function PlannerMealEditor({
 
   return (
     <section className="meal-menu-plan-editor" aria-label={`Редактирование приёма пищи «${meal.name}»`}>
-      <label className="meal-menu-plan-editor-name">
-        <span>Название приёма пищи</span>
-        <input
-          type="text"
-          value={name}
-          onChange={(event) => {
-            setName(event.target.value)
-            setError(null)
-          }}
-          maxLength={120}
-          autoComplete="off"
-          disabled={saving}
-        />
-      </label>
-      <MealFilterSelect
-        filters={filters}
-        value={effectiveFilterId}
-        onChange={(value) => {
-          setFilterId(value)
-          setError(null)
-        }}
-        disabled={saving}
-        className="meal-menu-plan-editor-filter"
-        ariaLabel={`Фильтр приёма пищи «${meal.name}»`}
-      />
+      {productPlan ? (
+        <p className="muted">Вес продукта сохранится для выбранной даты.</p>
+      ) : (
+        <>
+          <label className="meal-menu-plan-editor-name">
+            <span>Название приёма пищи</span>
+            <input
+              type="text"
+              value={name}
+              onChange={(event) => {
+                setName(event.target.value)
+                setError(null)
+              }}
+              maxLength={120}
+              autoComplete="off"
+              disabled={saving}
+            />
+          </label>
+          <MealFilterSelect
+            filters={filters}
+            value={effectiveFilterId}
+            onChange={(value) => {
+              setFilterId(value)
+              setError(null)
+            }}
+            disabled={saving}
+            className="meal-menu-plan-editor-filter"
+            ariaLabel={`Фильтр приёма пищи «${meal.name}»`}
+          />
+        </>
+      )}
       <MealItemsTable
         items={items}
         productMap={productMap}
@@ -1199,57 +1230,59 @@ function PlannerMealEditor({
             : item))
           setError(null)
         }}
-        onRemove={(draftId) => {
+        onRemove={productPlan ? undefined : (draftId) => {
           setItems((current) => current.filter((item) => item.draftId !== draftId))
           setError(null)
         }}
       />
-      <div className="meal-menu-group-product-addition">
-        <label>
-          <span>Добавить продукт</span>
-          <select
-            value={productDraft.productId}
-            onChange={(event) => {
-              setProductDraft((current) => ({ ...current, productId: event.target.value }))
-              setError(null)
-            }}
+      {!productPlan && (
+        <div className="meal-menu-group-product-addition">
+          <label>
+            <span>Добавить продукт</span>
+            <select
+              value={productDraft.productId}
+              onChange={(event) => {
+                setProductDraft((current) => ({ ...current, productId: event.target.value }))
+                setError(null)
+              }}
+              disabled={saving || sortedProducts.length === 0}
+            >
+              <option value="">Выберите продукт</option>
+              {sortedProducts.map((product) => (
+                <option key={product.id} value={product.id}>{product.name}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>Вес, г</span>
+            <input
+              type="number"
+              min="0.1"
+              step="0.1"
+              inputMode="decimal"
+              value={productDraft.weightInput}
+              onChange={(event) => {
+                setProductDraft((current) => ({ ...current, weightInput: event.target.value }))
+                setError(null)
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter' || event.repeat || saving) return
+                event.preventDefault()
+                addProduct()
+              }}
+              disabled={saving}
+            />
+          </label>
+          <button
+            type="button"
+            className="ghost"
+            onClick={addProduct}
             disabled={saving || sortedProducts.length === 0}
           >
-            <option value="">Выберите продукт</option>
-            {sortedProducts.map((product) => (
-              <option key={product.id} value={product.id}>{product.name}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>Вес, г</span>
-          <input
-            type="number"
-            min="0.1"
-            step="0.1"
-            inputMode="decimal"
-            value={productDraft.weightInput}
-            onChange={(event) => {
-              setProductDraft((current) => ({ ...current, weightInput: event.target.value }))
-              setError(null)
-            }}
-            onKeyDown={(event) => {
-              if (event.key !== 'Enter' || event.repeat || saving) return
-              event.preventDefault()
-              addProduct()
-            }}
-            disabled={saving}
-          />
-        </label>
-        <button
-          type="button"
-          className="ghost"
-          onClick={addProduct}
-          disabled={saving || sortedProducts.length === 0}
-        >
-          Добавить
-        </button>
-      </div>
+            Добавить
+          </button>
+        </div>
+      )}
       {error && <p className="meal-menu-error" role="alert">{error}</p>}
       <div className="meal-menu-editor-actions">
         <button type="button" className="primary" onClick={() => void saveMeal()} disabled={saving}>
@@ -1911,6 +1944,7 @@ export function MealPlannerView() {
     savedMealPlans,
     logFoodsToday,
     scheduleSavedMeals,
+    updateSavedMealPlanProducts,
     updateSavedMeal,
     updateSavedMeals,
     ungroupSavedMealPlan,
@@ -1924,8 +1958,10 @@ export function MealPlannerView() {
     return new Date(today.getFullYear(), today.getMonth(), 1)
   })
   const [selectedPlanGroupKeys, setSelectedPlanGroupKeys] = useState<string[]>([])
+  const [selectedPlanProductWeights, setSelectedPlanProductWeights] = useState<Record<string, string>>({})
   const [planPickerOpen, setPlanPickerOpen] = useState(false)
-  const [planPickerFilter, setPlanPickerFilter] = useState<MealMenuFilter | null>(null)
+  const [planPickerFilter, setPlanPickerFilter] = useState<MealMenuFilter | 'products' | null>(null)
+  const [planProductSearch, setPlanProductSearch] = useState('')
   const [planBusy, setPlanBusy] = useState(false)
   const [editingPlanId, setEditingPlanId] = useState<string | null>(null)
   const [expandedPlanId, setExpandedPlanId] = useState<string | null>(null)
@@ -1953,6 +1989,7 @@ export function MealPlannerView() {
   )
   const mealGroups = useMemo(() => groupSavedMeals(sortedMeals), [sortedMeals])
   const planMealFilterOptions = useMemo(() => [
+    { id: 'products' as const, label: 'Продукты' },
     { id: 'groups' as MealMenuFilter, label: 'Группы' },
     ...savedMealFilters.map((filter) => ({
       id: `filter:${filter.id}` as MealMenuFilter,
@@ -1964,7 +2001,9 @@ export function MealPlannerView() {
     ? null
     : planPickerFilter
   const visiblePlanMealGroups = useMemo(
-    () => mealGroups.filter((group) => matchesMealMenuFilter(group, effectivePlanPickerFilter)),
+    () => effectivePlanPickerFilter === 'products'
+      ? []
+      : mealGroups.filter((group) => matchesMealMenuFilter(group, effectivePlanPickerFilter)),
     [effectivePlanPickerFilter, mealGroups],
   )
   const selectedPlanGroupKeySet = useMemo(
@@ -1976,6 +2015,19 @@ export function MealPlannerView() {
     [mealGroups, selectedPlanGroupKeySet],
   )
   const selectedPlanGroup = selectedPlanGroups.length === 1 ? selectedPlanGroups[0] : null
+  const sortedPlanProducts = useMemo(
+    () => [...savedProducts].sort((left, right) => MENU_NAME_COLLATOR.compare(left.name, right.name)),
+    [savedProducts],
+  )
+  const visiblePlanProducts = useMemo(() => {
+    const query = normalizeProductName(planProductSearch)
+    return sortedPlanProducts.filter((product) => normalizeProductName(product.name).includes(query))
+  }, [planProductSearch, sortedPlanProducts])
+  const selectedPlanProducts = useMemo(
+    () => sortedPlanProducts.filter((product) => Object.hasOwn(selectedPlanProductWeights, product.id)),
+    [selectedPlanProductWeights, sortedPlanProducts],
+  )
+  const selectedPlanItemCount = selectedPlanGroups.length + selectedPlanProducts.length
   const plannedDates = useMemo(
     () => new Set(savedMealPlans.map((plan) => plan.planned_on)),
     [savedMealPlans],
@@ -2038,17 +2090,15 @@ export function MealPlannerView() {
   }, [selectedDatePlanFilterInfo, selectedDatePlans])
   const selectedDatePlanNutrition = useMemo(() => new Map(
     selectedDatePlans.map((plan) => {
-      const meals = plan.saved_meal_ids.flatMap((mealId) => {
-        const meal = savedMealMap.get(mealId)
-        return meal ? [meal] : []
-      })
+      const meals = getPlannedMeals(plan, savedMealMap, savedProductMap)
       const nutrition = getMealTotals(
         meals.flatMap((meal) => meal.items),
         savedProductMap,
       )
       return [plan.id, {
         ...nutrition,
-        hasMissingData: nutrition.hasMissingProduct || meals.length !== plan.saved_meal_ids.length,
+        hasMissingData: nutrition.hasMissingProduct
+          || (!plan.product_items?.length && meals.length !== plan.saved_meal_ids.length),
       }]
     }),
   ), [savedMealMap, savedProductMap, selectedDatePlans])
@@ -2415,8 +2465,18 @@ export function MealPlannerView() {
   }
 
   const handleScheduleMealGroup = async () => {
-    if (selectedPlanGroups.length === 0) {
-      setPlanError('Выберите хотя бы один приём пищи или группу')
+    if (selectedPlanItemCount === 0) {
+      setPlanError('Выберите хотя бы один приём пищи, группу или продукт')
+      return
+    }
+    const productItems = selectedPlanProducts.map((product) => ({
+      saved_product_id: product.id,
+      weight_grams: parseNumber(selectedPlanProductWeights[product.id]),
+    }))
+    if (productItems.some((item) => !Number.isFinite(item.weight_grams) || item.weight_grams <= 0)) {
+      setPlanError('Укажите вес больше нуля для каждого выбранного продукта')
+      setPlanPickerFilter('products')
+      setPlanPickerOpen(true)
       return
     }
     setPlanBusy(true)
@@ -2426,8 +2486,10 @@ export function MealPlannerView() {
       await scheduleSavedMeals(
         selectedPlanDate,
         selectedPlanGroups.map((group) => group.meals.map((meal) => meal.id)),
+        productItems,
       )
       setSelectedPlanGroupKeys([])
+      setSelectedPlanProductWeights({})
     } catch (error) {
       setPlanError(error instanceof Error ? error.message : 'Не удалось сохранить план питания')
     } finally {
@@ -2523,12 +2585,11 @@ export function MealPlannerView() {
       return
     }
 
-    const plannedMeals = selectedDatePlans.flatMap((plan) => plan.saved_meal_ids.flatMap((mealId) => {
-      const meal = savedMealMap.get(mealId)
-      return meal ? [meal] : []
-    }))
+    const plannedMeals = selectedDatePlans.flatMap((plan) => (
+      getPlannedMeals(plan, savedMealMap, savedProductMap)
+    ))
     const plannedMealCount = selectedDatePlans.reduce(
-      (count, plan) => count + plan.saved_meal_ids.length,
+      (count, plan) => count + (plan.product_items?.length ? 1 : plan.saved_meal_ids.length),
       0,
     )
     if (plannedMeals.length !== plannedMealCount) {
@@ -2614,9 +2675,7 @@ export function MealPlannerView() {
 
     const productWeights = new Map<string, { name: string; weightGrams: number }>()
     for (const plan of periodPlans) {
-      for (const mealId of plan.saved_meal_ids) {
-        const meal = savedMealMap.get(mealId)
-        if (!meal) continue
+      for (const meal of getPlannedMeals(plan, savedMealMap, savedProductMap)) {
         for (const item of meal.items) {
           const product = savedProductMap.get(item.saved_product_id)
           const current = productWeights.get(item.saved_product_id)
@@ -2641,11 +2700,8 @@ export function MealPlannerView() {
     setShoppingResult({ from: shoppingFrom, to: shoppingTo, items })
   }
 
-  const getPlanLabel = (mealIds: string[]) => {
-    const meals = mealIds.flatMap((id) => {
-      const meal = savedMealMap.get(id)
-      return meal ? [meal] : []
-    })
+  const getPlanLabel = (plan: SavedMealPlan) => {
+    const meals = getPlannedMeals(plan, savedMealMap, savedProductMap)
     if (meals.length > 1) {
       const identifier = getMealGroupIdentifier(meals[0].name)
       const normalizedIdentifier = identifier
@@ -2693,10 +2749,7 @@ export function MealPlannerView() {
   const activePlanModalPlans = activePlanModalDisplayGroup?.plans
     ?? (activePlanModalPlan ? [activePlanModalPlan] : [])
   const activePlanModalMeals = activePlanModalPlans.flatMap((plan) => (
-    plan.saved_meal_ids.flatMap((mealId) => {
-        const meal = savedMealMap.get(mealId)
-        return meal ? [meal] : []
-      })
+    getPlannedMeals(plan, savedMealMap, savedProductMap)
   ))
   const activePlanModalIsFilterGroup = activePlanModalDisplayGroup !== null
   const activePlanModalMeal = activePlanModalMeals.length === 1
@@ -2705,7 +2758,7 @@ export function MealPlannerView() {
   const activePlanModalLabel = activePlanModalDisplayGroup?.filter
     ? `Фильтр «${activePlanModalDisplayGroup.filter.name}»`
     : activePlanModalPlan
-      ? getPlanLabel(activePlanModalPlan.saved_meal_ids)
+      ? getPlanLabel(activePlanModalPlan)
       : ''
   const closePlanMealModal = () => {
     setEditingPlanId(null)
@@ -2713,9 +2766,10 @@ export function MealPlannerView() {
   }
 
   const renderDayPlanCard = (plan: SavedMealPlan) => {
-    const planLabel = getPlanLabel(plan.saved_meal_ids)
+    const productPlan = Boolean(plan.product_items?.length)
+    const planLabel = getPlanLabel(plan)
     const planGroup = getPlanGroup(plan.saved_meal_ids)
-    const groupKey = planGroup?.key ?? null
+    const groupKey = productPlan ? `product:${plan.id}` : planGroup?.key ?? null
     const groupedPlan = plan.saved_meal_ids.length > 1 && planGroup?.identifier !== null
     const ungroupedGroupMeal = plan.saved_meal_ids.length === 1
       && planGroup?.identifier !== null
@@ -2736,7 +2790,9 @@ export function MealPlannerView() {
       && ungroupedMealIds.size === planGroup.meals.length
       && planGroup.meals.every((meal) => ungroupedMealIds.has(meal.id))
     const regrouping = planGroup !== null && regroupingGroupKey === planGroup.key
-    const editableMeal = plan.saved_meal_ids.length === 1
+    const editableMeal = productPlan
+      ? getPlannedMeals(plan, savedMealMap, savedProductMap)[0]
+      : plan.saved_meal_ids.length === 1
       ? savedMealMap.get(plan.saved_meal_ids[0]) ?? null
       : null
     const editing = editingPlanId === plan.id && editableMeal !== null
@@ -2938,16 +2994,18 @@ export function MealPlannerView() {
                     setPlanPickerOpen(true)
                   }}
                   disabled={planBusy || copyingToConsumption}
-                  aria-label="Приём пищи или группа"
+                  aria-label="Приём пищи, группа или продукт"
                   aria-haspopup="dialog"
                   aria-expanded={planPickerOpen}
                   aria-controls="meal-menu-plan-picker-modal"
                 >
                   <span className="meal-menu-plan-picker-label">
-                    {selectedPlanGroup && selectedPlanGroup.identifier !== null && <MealGroupIcon />}
+                    {selectedPlanItemCount === 1 && selectedPlanGroup?.identifier != null && <MealGroupIcon />}
                     <span>
-                      {selectedPlanGroups.length > 1
-                        ? `Выбрано: ${selectedPlanGroups.length}`
+                      {selectedPlanItemCount > 1
+                        ? `Выбрано: ${selectedPlanItemCount}`
+                        : selectedPlanProducts.length === 1
+                        ? selectedPlanProducts[0].name
                         : selectedPlanGroup
                         ? selectedPlanGroup.identifier !== null
                           ? `${selectedPlanGroup.identifier} — группа`
@@ -2962,7 +3020,7 @@ export function MealPlannerView() {
                 type="button"
                 className="primary"
                 onClick={() => void handleScheduleMealGroup()}
-                disabled={planBusy || copyingToConsumption || selectedPlanGroups.length === 0}
+                disabled={planBusy || copyingToConsumption || selectedPlanItemCount === 0}
               >
                 {planBusy ? 'Сохранение…' : 'Сохранить на дату'}
               </button>
@@ -3103,7 +3161,7 @@ export function MealPlannerView() {
             </header>
             <div
               className="meal-menu-filters meal-menu-plan-picker-filters"
-              aria-label="Фильтры приёмов пищи"
+              aria-label="Фильтры приёмов пищи и продуктов"
             >
               {planMealFilterOptions.map(({ id: filter, label }) => (
                 <button
@@ -3119,13 +3177,61 @@ export function MealPlannerView() {
                 </button>
               ))}
             </div>
+            {effectivePlanPickerFilter === 'products' && (
+              <label className="meal-menu-plan-product-search">
+                <span>Поиск продуктов</span>
+                <input
+                  type="search"
+                  value={planProductSearch}
+                  onChange={(event) => setPlanProductSearch(event.target.value)}
+                  placeholder="Начните вводить название продукта"
+                  autoComplete="off"
+                  aria-controls="meal-menu-plan-picker-options"
+                />
+              </label>
+            )}
             <div
+              id="meal-menu-plan-picker-options"
               className="meal-menu-plan-picker-options"
               role="listbox"
               aria-multiselectable="true"
-              aria-label="Сохранённые приёмы пищи"
+              aria-label={effectivePlanPickerFilter === 'products' ? 'Сохранённые продукты' : 'Сохранённые приёмы пищи'}
             >
-              {visiblePlanMealGroups.length > 0 ? visiblePlanMealGroups.map((group) => {
+              {effectivePlanPickerFilter === 'products' ? (
+                visiblePlanProducts.length > 0 ? visiblePlanProducts.map((product) => {
+                  const selected = Object.hasOwn(selectedPlanProductWeights, product.id)
+                  return (
+                    <button
+                      key={product.id}
+                      type="button"
+                      className="meal-menu-plan-picker-option"
+                      role="option"
+                      aria-selected={selected}
+                      onClick={() => {
+                        setSelectedPlanProductWeights((current) => {
+                          const next = { ...current }
+                          if (Object.hasOwn(next, product.id)) delete next[product.id]
+                          else next[product.id] = '100'
+                          return next
+                        })
+                        setPlanError(null)
+                        setPlanNotice(null)
+                      }}
+                    >
+                      <span className="meal-menu-plan-picker-label"><span>{product.name}</span></span>
+                      <span className="meal-menu-plan-picker-option-check" aria-hidden="true">
+                        {selected ? '✓' : ''}
+                      </span>
+                    </button>
+                  )
+                }) : (
+                  <p className="meal-menu-plan-picker-empty" role="status">
+                    {savedProducts.length === 0
+                      ? 'Сохранённых продуктов пока нет. Добавьте их во вкладке «Продукты».'
+                      : 'Продукты с таким названием не найдены.'}
+                  </p>
+                )
+              ) : visiblePlanMealGroups.length > 0 ? visiblePlanMealGroups.map((group) => {
                 const selected = selectedPlanGroupKeySet.has(group.key)
                 return (
                   <button
@@ -3165,9 +3271,34 @@ export function MealPlannerView() {
                 </p>
               )}
             </div>
+            {effectivePlanPickerFilter === 'products' && selectedPlanProducts.length > 0 && (
+              <div className="meal-menu-plan-product-weights" role="group" aria-label="Вес выбранных продуктов">
+                {selectedPlanProducts.map((product) => (
+                  <label key={product.id} className="meal-menu-plan-product-weight">
+                    <span>{product.name}</span>
+                    <input
+                      type="number"
+                      min="0.1"
+                      step="0.1"
+                      inputMode="decimal"
+                      value={selectedPlanProductWeights[product.id]}
+                      aria-label={`Вес продукта «${product.name}», г`}
+                      onChange={(event) => {
+                        const value = event.target.value
+                        setSelectedPlanProductWeights((current) => ({ ...current, [product.id]: value }))
+                        setPlanError(null)
+                      }}
+                    />
+                    <span aria-hidden="true">г</span>
+                  </label>
+                ))}
+              </div>
+            )}
+            {planError && <p className="meal-menu-error" role="alert">{planError}</p>}
             <div className="meal-menu-plan-picker-modal-actions">
+              <span className="muted" role="status">Выбрано: {selectedPlanItemCount}</span>
               <button type="button" className="ghost" onClick={() => setPlanPickerOpen(false)}>
-                Закрыть
+                Готово
               </button>
             </div>
           </section>
@@ -3236,9 +3367,10 @@ export function MealPlannerView() {
                 meal={activePlanModalMeal}
                 filters={savedMealFilters}
                 productMap={savedProductMap}
-                onSave={(name, items, filterId) => (
-                  updateSavedMeal(activePlanModalMeal.id, name, items, filterId)
-                )}
+                productPlan={Boolean(activePlanModalPlan.product_items?.length)}
+                onSave={(name, items, filterId) => activePlanModalPlan.product_items?.length
+                  ? updateSavedMealPlanProducts(activePlanModalPlan.id, items)
+                  : updateSavedMeal(activePlanModalMeal.id, name, items, filterId)}
                 onClose={closePlanMealModal}
               />
             ) : activePlanModalMeals.length > 1 ? (

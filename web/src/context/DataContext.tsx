@@ -203,6 +203,13 @@ function normalizeSavedMealItems(items: unknown): SavedMealItem[] {
   })
 }
 
+function isSavedMealPlanProductsSchemaMissing(error: { code?: string; message?: string } | null) {
+  const message = error?.message ?? ''
+  return isSavedMealPlansFeatureMissing(error)
+    || ((error?.code === 'PGRST204' || error?.code === '42703') && message.includes('product_items'))
+    || (error?.code === '23514' && message.includes('saved_meal_plans_saved_meal_ids_check'))
+}
+
 function normalizeSavedMeal(meal: SavedMealDatabaseRow): SavedMeal | null {
   const name = typeof meal.name === 'string' ? meal.name.trim() : ''
   const items = normalizeSavedMealItems(meal.items)
@@ -2229,37 +2236,57 @@ export function DataProvider({ children }: { children: ReactNode }) {
         )
       },
       async deleteSavedProduct(id) {
-        if (!user) throw new Error('Пользователь не авторизован')
+        return enqueueSavedMealPlanMutation(async () => {
+          if (!user) throw new Error('Пользователь не авторизован')
 
-        let usedInMeal = savedMeals.find((meal) => (
-          meal.items.some((item) => item.saved_product_id === id)
-        ))
-        const client = requireSupabase()
-        if (!usedInMeal) {
-          const { data: currentMeals, error: mealsError } = await loadAllDatabaseRows<SavedMealDatabaseRow>(
-            (from, to) => client
-              .from('saved_meals')
-              .select('id,user_id,name,items,created_at')
-              .eq('user_id', user.id)
-              .order('created_at')
-              .order('id')
-              .range(from, to),
-          )
-          if (mealsError && !isSavedMealsFeatureMissing(mealsError)) throw mealsError
-          usedInMeal = (currentMeals ?? [])
-            .map(normalizeSavedMeal)
-            .filter((meal): meal is SavedMeal => meal !== null)
-            .find((meal) => meal.items.some((item) => item.saved_product_id === id))
-        }
-        if (usedInMeal) {
-          throw new Error(`Продукт используется в меню «${usedInMeal.name}». Сначала удалите этот приём пищи.`)
-        }
-        const { error: delError } = await client
-          .from('saved_products')
-          .delete()
-          .eq('id', id)
-        if (delError) throw delError
-        setSavedProducts((prev) => prev.filter((product) => product.id !== id))
+          let usedInMeal = savedMeals.find((meal) => (
+            meal.items.some((item) => item.saved_product_id === id)
+          ))
+          const client = requireSupabase()
+          if (!usedInMeal) {
+            const { data: currentMeals, error: mealsError } = await loadAllDatabaseRows<SavedMealDatabaseRow>(
+              (from, to) => client
+                .from('saved_meals')
+                .select('id,user_id,name,items,created_at')
+                .eq('user_id', user.id)
+                .order('created_at')
+                .order('id')
+                .range(from, to),
+            )
+            if (mealsError && !isSavedMealsFeatureMissing(mealsError)) throw mealsError
+            usedInMeal = (currentMeals ?? [])
+              .map(normalizeSavedMeal)
+              .filter((meal): meal is SavedMeal => meal !== null)
+              .find((meal) => meal.items.some((item) => item.saved_product_id === id))
+          }
+          if (usedInMeal) {
+            throw new Error(`Продукт используется в меню «${usedInMeal.name}». Сначала удалите этот приём пищи.`)
+          }
+          const usedInPlan = savedMealPlansRef.current.some((plan) => (
+            plan.product_items?.some((item) => item.saved_product_id === id)
+          ))
+          if (usedInPlan) {
+            throw new Error('Продукт используется в планировщике. Сначала удалите его из запланированных продуктов.')
+          }
+          const { data: currentProductPlans, error: productPlansError } = await client
+            .from('saved_meal_plans')
+            .select('id')
+            .eq('user_id', user.id)
+            .contains('product_items', [{ saved_product_id: id }])
+            .limit(1)
+          if (productPlansError && !isSavedMealPlanProductsSchemaMissing(productPlansError)) {
+            throw productPlansError
+          }
+          if (currentProductPlans?.length) {
+            throw new Error('Продукт используется в планировщике. Сначала удалите его из запланированных продуктов.')
+          }
+          const { error: delError } = await client
+            .from('saved_products')
+            .delete()
+            .eq('id', id)
+          if (delError) throw delError
+          setSavedProducts((prev) => prev.filter((product) => product.id !== id))
+        })
       },
       async addSavedMeal(name, items, filterId = null) {
         if (!user) throw new Error('Пользователь не авторизован')
@@ -2701,16 +2728,24 @@ export function DataProvider({ children }: { children: ReactNode }) {
             : meal
         )))
       },
-      async scheduleSavedMeals(plannedOn, savedMealIdGroups) {
+      async scheduleSavedMeals(plannedOn, savedMealIdGroups, productItems = []) {
         return enqueueSavedMealPlanMutation(async () => {
           if (!user) throw new Error('Пользователь не авторизован')
           const normalizedGroups = savedMealIdGroups.map((mealIds) => [...new Set(mealIds)])
+          const normalizedProducts = normalizeSavedMealItems(productItems)
           if (
             !/^\d{4}-\d{2}-\d{2}$/u.test(plannedOn)
-            || normalizedGroups.length === 0
+            || (normalizedGroups.length === 0 && normalizedProducts.length === 0)
             || normalizedGroups.some((mealIds) => mealIds.length === 0)
           ) {
-            throw new Error('Выберите дату и приём пищи')
+            throw new Error('Выберите дату и приём пищи или продукт')
+          }
+          if (normalizedProducts.length !== productItems.length || productItems.length > SAVED_MEAL_ITEMS_MAX_COUNT) {
+            throw new Error('Укажите положительный вес для каждого выбранного продукта (не более 100 продуктов)')
+          }
+          const existingProductIds = new Set(savedProducts.map((product) => product.id))
+          if (normalizedProducts.some((item) => !existingProductIds.has(item.saved_product_id))) {
+            throw new Error('Один из выбранных продуктов больше не найден')
           }
           const uniqueGroups = [...new Map(normalizedGroups.map((mealIds) => (
             [[...mealIds].sort().join(':'), mealIds] as const
@@ -2720,15 +2755,27 @@ export function DataProvider({ children }: { children: ReactNode }) {
           if (selectedMealIds.some((id) => !existingIds.has(id))) {
             throw new Error('Один из приёмов пищи больше не найден')
           }
+          const rows = uniqueGroups.map((savedMealIds) => ({
+            user_id: user.id,
+            planned_on: plannedOn,
+            saved_meal_ids: savedMealIds,
+            // Omit the new column when scheduling meals against an older database.
+            ...(normalizedProducts.length > 0 ? { product_items: [] as SavedMealItem[] } : {}),
+          }))
+          rows.push(...normalizedProducts.map((item) => ({
+            user_id: user.id,
+            planned_on: plannedOn,
+            saved_meal_ids: [],
+            product_items: [item],
+          })))
           const { data, error: insertError } = await requireSupabase()
             .from('saved_meal_plans')
-            .insert(uniqueGroups.map((savedMealIds) => ({
-              user_id: user.id,
-              planned_on: plannedOn,
-              saved_meal_ids: savedMealIds,
-            })))
+            .insert(rows)
             .select('*')
           if (insertError) {
+            if (normalizedProducts.length > 0 && isSavedMealPlanProductsSchemaMissing(insertError)) {
+              throw new Error('Для планирования продуктов выполните supabase/add_saved_meal_plan_products.sql в Supabase')
+            }
             if (isSavedMealPlansFeatureMissing(insertError)) {
               throw new Error('Выполните обновлённый файл supabase/add_saved_meals.sql в Supabase')
             }
@@ -2738,6 +2785,43 @@ export function DataProvider({ children }: { children: ReactNode }) {
             ...previous,
             ...((data ?? []) as SavedMealPlan[]),
           ])
+        })
+      },
+      async updateSavedMealPlanProducts(id, items) {
+        return enqueueSavedMealPlanMutation(async () => {
+          if (!user) throw new Error('Пользователь не авторизован')
+          const plan = savedMealPlansRef.current.find((item) => item.id === id)
+          if (!plan || plan.saved_meal_ids.length > 0 || !plan.product_items?.length) {
+            throw new Error('Запланированный продукт больше не найден')
+          }
+          const normalizedItems = normalizeSavedMealItems(items)
+          if (
+            normalizedItems.length === 0
+            || normalizedItems.length !== items.length
+            || normalizedItems.length > SAVED_MEAL_ITEMS_MAX_COUNT
+          ) {
+            throw new Error('Укажите положительный вес для каждого продукта (от 1 до 100 продуктов)')
+          }
+          const existingProductIds = new Set(savedProducts.map((product) => product.id))
+          if (normalizedItems.some((item) => !existingProductIds.has(item.saved_product_id))) {
+            throw new Error('Один из продуктов больше не найден')
+          }
+          const { data, error: updateError } = await requireSupabase()
+            .from('saved_meal_plans')
+            .update({ product_items: normalizedItems })
+            .eq('id', id)
+            .eq('user_id', user.id)
+            .select('*')
+            .single()
+          if (updateError) {
+            if (isSavedMealPlanProductsSchemaMissing(updateError)) {
+              throw new Error('Для планирования продуктов выполните supabase/add_saved_meal_plan_products.sql в Supabase')
+            }
+            throw updateError
+          }
+          replaceSavedMealPlans((previous) => previous.map((item) => (
+            item.id === id ? data as SavedMealPlan : item
+          )))
         })
       },
       async ungroupSavedMealPlan(id) {
@@ -2883,7 +2967,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         })
         const existingMealIds = new Set(savedMealsRef.current.map((meal) => meal.id))
         const plansByDate = new Map<string, SavedMealPlan[]>()
-        currentSavedMealPlans.forEach((plan) => {
+        currentSavedMealPlans.filter((plan) => !plan.product_items?.length).forEach((plan) => {
           plansByDate.set(plan.planned_on, [
             ...(plansByDate.get(plan.planned_on) ?? []),
             plan,
