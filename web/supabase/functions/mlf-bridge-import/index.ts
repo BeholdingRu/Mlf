@@ -187,6 +187,23 @@ function authorized(header: string | null, expected: string): boolean {
   if (!supplied) return false
   return timingSafeEqual(createHash('sha256').update(supplied).digest(), createHash('sha256').update(expected).digest())
 }
+function httpsRequest(request: Request, env: Dependencies['env']): boolean {
+  const url = new URL(request.url), forwarded = request.headers.get('x-forwarded-proto')?.toLowerCase()
+  if (forwarded !== undefined && forwarded !== 'https') return false
+  if (url.protocol === 'https:') return true
+  if (url.protocol !== 'http:' || forwarded !== 'https') return false
+  // Supabase's user-worker HTTP bridge rebuilds req.url with scheme "http".
+  // Only hosted deployments may trust the platform gateway's forwarded scheme;
+  // a caller-supplied header alone must never enable this for a direct server.
+  try {
+    const project = new URL(env('SUPABASE_URL') ?? '')
+    const deployment = (env('DENO_DEPLOYMENT_ID') ?? '').split('_')
+    return project.protocol === 'https:' && /^[a-z0-9]+\.supabase\.co$/.test(project.hostname)
+      && deployment.length === 3 && deployment[0] === project.hostname.split('.')[0]
+      && BRIDGE_UUID.test(deployment[1]) && /^\d+$/.test(deployment[2])
+      && BRIDGE_UUID.test(env('SB_EXECUTION_ID') ?? '')
+  } catch { return false }
+}
 async function boundedBody(request: Request, timeoutMs: number): Promise<string> {
   const length = request.headers.get('content-length')
   if (length !== null && !/^\d+$/.test(length)) throw new BridgeHTTPError(400, 'invalid_request')
@@ -256,8 +273,7 @@ export function createBridgeHandler(dependencies: Dependencies) {
     if (request.method !== 'POST') return json(405, { ok: false, error: { code: 'method_not_allowed' } })
     try {
       const url = new URL(request.url)
-      const forwardedProtocol = request.headers.get('x-forwarded-proto')
-      if (url.protocol !== 'https:' || (forwardedProtocol !== null && forwardedProtocol.toLowerCase() !== 'https')) throw new BridgeHTTPError(400, 'https_required')
+      if (!httpsRequest(request, dependencies.env)) throw new BridgeHTTPError(400, 'https_required')
       let config: ServerConfig
       try { config = configuration(dependencies.env) }
       catch { throw new BridgeHTTPError(503, 'server_not_configured') }

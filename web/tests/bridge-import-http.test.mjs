@@ -83,6 +83,27 @@ test('GET/OPTIONS unsupported; HTTP/query/type/encoding rejected without a datab
   assert.equal(f.calls.length, 0)
 })
 
+test('hosted Supabase internal HTTP accepts only its HTTPS gateway and matching platform environment', async () => {
+  const projectRef = 'abcdefghijklmnopqrst'
+  const hosted = { SUPABASE_URL: `https://${projectRef}.supabase.co`, DENO_DEPLOYMENT_ID: `${projectRef}_${mealId}_1`, SB_EXECUTION_ID: requestId }
+  const incoming = (f, scheme = 'https') => new Request('http://edge-runtime.internal/mlf-bridge-import', {
+    method: 'POST', headers: { authorization: `Bearer ${f.token}`, 'content-type': 'application/json', 'x-forwarded-proto': scheme }, body: JSON.stringify(command),
+  })
+  const good = fixture(hosted)
+  assert.equal((await good.handler(incoming(good))).status, 201)
+  assert.equal(good.calls.length, 1)
+  for (const patch of [{ DENO_DEPLOYMENT_ID: undefined }, { DENO_DEPLOYMENT_ID: `anotherproject_${mealId}_1` }, { DENO_DEPLOYMENT_ID: `${projectRef}_invalid_1` }, { SB_EXECUTION_ID: undefined }, { SB_EXECUTION_ID: 'invalid' }, { SUPABASE_URL: 'https://test.invalid' }]) {
+    const f = fixture({ ...hosted, ...patch })
+    assert.equal((await f.handler(incoming(f))).status, 400)
+    assert.equal(f.calls.length, 0)
+  }
+  assert.equal((await good.handler(incoming(good, 'http'))).status, 400)
+  assert.equal((await good.handler(incoming(good, 'https,http'))).status, 400)
+  const noForwarded = incoming(good)
+  noForwarded.headers.delete('x-forwarded-proto')
+  assert.equal((await good.handler(noForwarded)).status, 400)
+})
+
 test('invalid UUID/date/nutrition/ingredients, identity injection and unknown fields are 400', async () => {
   const f = fixture()
   for (const patch of [{ user_id: userId }, { owner_id: userId }, { role: 'service_role' }, { table: 'daily_food_logs' }, { source: 'manual' }, { external_request_id: 'bad' }, { date: '2026-02-29' }, { date: '0000-01-01' }, { kcal: -1 }, { fat_g: -1 }, { protein_g: '48.6' }, { carbs_g: null }, { kcal: 1e10 }, { weight_grams: 1.01 }, { weight_grams: null }, { ingredients: null }, { ingredients: [{ name: 'x', weight_grams: 0 }] }, { ingredients: [{ name: 'x', weight_grams: 1, user_id: userId }] }, { ingredients: Array(101).fill({ name: 'x', weight_grams: 1 }) }, { name: '\0' }, { name: '\ud800' }]) assert.equal((await f.handler(request(f.token, { ...command, ...patch }))).status, 400)
