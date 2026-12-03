@@ -20,8 +20,9 @@ import {
   normalizeMealGroupIdentifier,
 } from '../lib/saved-meal-groups'
 import { ExternalMealEditor } from './ExternalMealEditor'
+import { ExternalMealCard } from './ExternalMealCard'
 import { combinePlanNutrition, externalMealToFood, getExternalShopping, validateFoodBatch } from '../lib/external-meals'
-import type { ExternalMealPlan, ExternalMealPlanInput } from '../lib/types'
+import type { ExternalMealPlanInput } from '../lib/types'
 
 const MENU_MONTHS = [
   'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
@@ -3064,8 +3065,6 @@ export function MealPlannerView() {
               </button>
             </div>
             <div className="meal-menu-plan-actions">
-              <button type="button" className="ghost compact" disabled={externalMealPlansAvailability !== 'available' || externalMealPlansBusy} onClick={() => setExternalEditor({ initial: { planned_on: selectedPlanDate, name: '', kcal: 0, protein_g: 0, fat_g: 0, carbs_g: 0, weight_grams: null, ingredients: [] } })}>Добавить с готовым КБЖУ</button>
-              <button type="button" className="ghost compact" disabled={externalMealPlansBusy} onClick={() => void refreshExternalMealPlans().catch(() => undefined)}>{externalMealPlansBusy ? 'Обновление…' : 'Обновить блюда'}</button>
               <button
                 type="button"
                 className="meal-menu-copy-consumption"
@@ -3136,6 +3135,10 @@ export function MealPlannerView() {
               </section>
             )}
           </div>
+          <div className="external-meal-toolbar">
+            <button type="button" className="ghost compact" disabled={externalMealPlansAvailability !== 'available' || externalMealPlansBusy || copyingToConsumption} onClick={() => setExternalEditor({ initial: { planned_on: selectedPlanDate, name: '', kcal: 0, protein_g: 0, fat_g: 0, carbs_g: 0, weight_grams: null, ingredients: [] } })}>Добавить с готовым КБЖУ</button>
+            <button type="button" className="ghost compact" disabled={externalMealPlansBusy} onClick={() => void refreshExternalMealPlans().catch(() => undefined)}>{externalMealPlansBusy ? 'Обновление…' : 'Обновить блюда'}</button>
+          </div>
           {planError && <p className="meal-menu-error" role="alert">{planError}</p>}
           {planNotice && <p className="meal-menu-plan-notice" role="status">{planNotice}</p>}
           {externalMealPlansAvailability === 'loading' && <p className="muted" role="status">Загрузка независимых приёмов пищи…</p>}
@@ -3165,21 +3168,18 @@ export function MealPlannerView() {
                 </div>
               )
             })}
-            {selectedExternalMeals.map((meal: ExternalMealPlan) => (
-              <article key={meal.id} className="meal-menu-day-plan external-meal-card">
-                <header><strong>{meal.name}</strong>{meal.source === 'chatgpt' && <small className="external-meal-source">ChatGPT</small>}</header>
-                <p>{formatNumber(meal.kcal, 2)} ккал · Б {formatNumber(meal.protein_g, 2)} г · Ж {formatNumber(meal.fat_g, 2)} г · У {formatNumber(meal.carbs_g, 2)} г</p>
-                <p>{meal.weight_grams == null ? 'Вес не указан' : `Вес: ${formatNumber(meal.weight_grams)} г`}</p>
-                {meal.ingredients.length > 0 ? <details><summary>Состав</summary><ul>{meal.ingredients.map((ingredient, index) => <li key={index}>{ingredient.name} — {formatNumber(ingredient.weight_grams)} г</li>)}</ul></details> : <p className="muted">Состав не указан — блюдо не войдёт в список закупок.</p>}
-                <div className="meal-menu-plan-actions">
-                  <button type="button" className="ghost compact" disabled={externalMealPlansBusy || copyingToConsumption} onClick={() => setExternalEditor({ id: meal.id, initial: meal })}>Редактировать</button>
-                  <button type="button" className="ghost compact" disabled={externalMealPlansBusy || copyingToConsumption} onClick={async () => {
+            {selectedExternalMeals.map((meal) => (
+              <ExternalMealCard
+                key={meal.id}
+                meal={meal}
+                busy={externalMealPlansBusy || copyingToConsumption}
+                onEdit={() => setExternalEditor({ id: meal.id, initial: meal })}
+                onDelete={async () => {
                     if (!window.confirm(`Удалить «${meal.name}» из плана?`)) return
                     try { await deleteExternalMealPlan(meal.id) }
                     catch (error) { setPlanError(error instanceof Error ? error.message : 'Не удалось удалить блюдо') }
-                  }}>Удалить</button>
-                </div>
-              </article>
+                }}
+              />
             ))}
             {selectedDatePlanCount > 0 && (
               <div className="meal-menu-day-plan-total" aria-label="Общие КБЖУ запланированных приёмов пищи">
