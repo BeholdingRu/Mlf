@@ -21,15 +21,29 @@ function json(status: number, body: unknown): Response {
   if (status === 503) headers['Retry-After'] = '5'
   return new Response(JSON.stringify(body), { status, headers })
 }
+function isModernServerKey(value: unknown): value is string {
+  return typeof value === 'string' && /^sb_secret_[A-Za-z0-9_-]{20,}$/.test(value)
+}
+function modernServerKey(raw: string): string {
+  const dictionary: unknown = JSON.parse(raw)
+  if (!dictionary || typeof dictionary !== 'object' || Array.isArray(dictionary)) throw new BridgeHTTPError(503, 'server_not_configured')
+  const entries = dictionary as Record<string, unknown>
+  // An explicitly configured default must be valid; otherwise fail closed.
+  const candidates = Object.hasOwn(entries, 'default') ? [entries.default] : Object.values(entries).filter(isModernServerKey)
+  const key = candidates[0]
+  if (candidates.length !== 1 || !isModernServerKey(key)) throw new BridgeHTTPError(503, 'server_not_configured')
+  return key
+}
 function configuration(env: Dependencies['env']): ServerConfig {
   const token = env('MLF_BRIDGE_TOKEN') ?? '', userId = env('MLF_BRIDGE_USER_ID') ?? ''
   if (!/^[a-fA-F0-9]{64}$/.test(token) || !BRIDGE_UUID.test(userId)) throw new BridgeHTTPError(503, 'server_not_configured')
   const url = new URL(env('SUPABASE_URL') ?? '')
   if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || url.pathname !== '/') throw new BridgeHTTPError(503, 'server_not_configured')
   const secretDictionary = env('SUPABASE_SECRET_KEYS')
-  const key = secretDictionary ? JSON.parse(secretDictionary)?.default : env('SUPABASE_SERVICE_ROLE_KEY')
-  if (typeof key !== 'string' || (secretDictionary ? !/^sb_secret_[A-Za-z0-9_-]{20,}$/.test(key) : !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(key))) throw new BridgeHTTPError(503, 'server_not_configured')
-  return { token, userId: userId.toLowerCase(), rpcUrl: `${url.origin}/rest/v1/rpc/import_external_meal_from_bridge`, key, legacyKey: !secretDictionary }
+  const legacyKey = secretDictionary === undefined
+  const key = legacyKey ? env('SUPABASE_SERVICE_ROLE_KEY') : modernServerKey(secretDictionary)
+  if (typeof key !== 'string' || (legacyKey && !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(key))) throw new BridgeHTTPError(503, 'server_not_configured')
+  return { token, userId: userId.toLowerCase(), rpcUrl: `${url.origin}/rest/v1/rpc/import_external_meal_from_bridge`, key, legacyKey }
 }
 function authorized(header: string | null, expected: string): boolean {
   const supplied = /^Bearer ([a-fA-F0-9]{64})$/i.exec(header ?? '')?.[1]

@@ -61,6 +61,61 @@ test('missing/invalid server configuration fails closed, including malformed inj
   }
 })
 
+test('one valid modern server key is selected by value regardless of its name', async () => {
+  for (const name of ['bridge-production', 'custom_key', 'ключ-интеграции', '__proto__']) {
+    const f = fixture()
+    f.env.SUPABASE_SECRET_KEYS = JSON.stringify({ ignored: 'sb_publishable_invalid', [name]: f.key })
+    const response = await f.handler(request(f.token))
+    assert.equal(response.status, 201)
+    assert.equal(f.calls.length, 1)
+    assert.ok(f.calls[0].init.headers.apikey === f.key, 'The single valid modern key must be used')
+    assert.equal(f.calls[0].init.headers.Authorization, undefined)
+  }
+})
+
+test('valid default modern key takes priority over other valid named keys', async () => {
+  const f = fixture()
+  const otherKey = 'sb_secret_' + randomBytes(24).toString('base64url')
+  f.env.SUPABASE_SECRET_KEYS = JSON.stringify({ other: otherKey, default: f.key })
+  assert.equal((await f.handler(request(f.token))).status, 201)
+  assert.equal(f.calls.length, 1)
+  assert.ok(f.calls[0].init.headers.apikey === f.key, 'The valid default must take priority')
+  assert.equal(f.calls[0].init.headers.Authorization, undefined)
+})
+
+test('multiple modern keys without default fail closed instead of selecting or using legacy', async () => {
+  for (const duplicateValue of [false, true]) {
+    const f = fixture()
+    f.env.SUPABASE_SECRET_KEYS = JSON.stringify({ first: f.key, second: duplicateValue ? f.key : 'sb_secret_' + randomBytes(24).toString('base64url') })
+    f.env.SUPABASE_SERVICE_ROLE_KEY = ['header', 'payload', 'signature'].map((part) => Buffer.from(part).toString('base64url')).join('.')
+    const response = await f.handler(request(f.token))
+    assert.equal(response.status, 503)
+    assert.deepEqual(await response.json(), { ok: false, error: { code: 'server_not_configured' } })
+    assert.equal(f.calls.length, 0)
+  }
+})
+
+test('malformed/non-object modern dictionaries, invalid default and no valid key never use legacy', async () => {
+  const f = fixture()
+  f.env.SUPABASE_SERVICE_ROLE_KEY = ['header', 'payload', 'signature'].map((part) => Buffer.from(part).toString('base64url')).join('.')
+  const dictionaries = [
+    '', '{', 'null', 'true', '0', JSON.stringify('not a dictionary'), JSON.stringify([f.key]), '{}',
+    JSON.stringify({ named: 'sb_publishable_invalid' }),
+    JSON.stringify({ named: 'sb_secret_short' }),
+    JSON.stringify({ named: { secret: f.key } }),
+    JSON.stringify({ named: null }),
+    JSON.stringify({ default: 'invalid', named: f.key }),
+    JSON.stringify({ default: null, named: f.key }),
+  ]
+  for (const dictionary of dictionaries) {
+    f.env.SUPABASE_SECRET_KEYS = dictionary
+    const response = await f.handler(request(f.token))
+    assert.equal(response.status, 503)
+    assert.deepEqual(await response.json(), { ok: false, error: { code: 'server_not_configured' } })
+  }
+  assert.equal(f.calls.length, 0)
+})
+
 test('legacy injected service role is server-only and never replaced with bridge Authorization', async () => {
   const legacy = ['header', 'payload', 'signature'].map((part) => Buffer.from(part).toString('base64url')).join('.')
   const f = fixture({ SUPABASE_SECRET_KEYS: undefined, SUPABASE_SERVICE_ROLE_KEY: legacy })
@@ -166,18 +221,22 @@ test('acknowledgements distinguish historical processing after deletion; conflic
 test('success, rejection and upstream errors never log tokens, payloads or credentials', async (t) => {
   const logged = []
   for (const method of ['log', 'info', 'warn', 'error', 'debug']) t.mock.method(console, method, (...args) => logged.push(args))
-  const good = fixture(), failed = fixture({}, { throw: true })
+  const good = fixture(), failed = fixture({}, { throw: true }), ambiguous = fixture()
+  const secondKey = 'sb_secret_' + randomBytes(24).toString('base64url')
+  good.env.SUPABASE_SECRET_KEYS = JSON.stringify({ named: good.key })
+  ambiguous.env.SUPABASE_SECRET_KEYS = JSON.stringify({ first: ambiguous.key, second: secondKey })
   const responses = [
     await good.handler(request(good.token)),
     await good.handler(request(good.token, { ...command, user_id: userId })),
     await good.handler(request(good.token, command, { authorization: 'Bearer invalid' })),
     await failed.handler(request(failed.token)),
+    await ambiguous.handler(request(ambiguous.token)),
   ]
-  assert.deepEqual(responses.map((response) => response.status), [201, 400, 401, 503])
+  assert.deepEqual(responses.map((response) => response.status), [201, 400, 401, 503, 503])
   assert.equal(logged.length, 0)
   for (const response of responses) {
     const body = await response.text()
-    for (const credential of [good.token, good.key, failed.token, failed.key]) assert.equal(body.includes(credential), false)
+    for (const credential of [good.token, good.key, failed.token, failed.key, ambiguous.token, ambiguous.key, secondKey]) assert.equal(body.includes(credential), false)
   }
 })
 
