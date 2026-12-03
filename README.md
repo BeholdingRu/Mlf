@@ -1,5 +1,7 @@
 # MLF
 
+Этап 4 MLF Bridge: [независимые приёмы пищи — миграции, проверки и ограничения](web/EXTERNAL_MEALS_STAGE4.md).
+
 Веб-кабинет привычек на React + Supabase лежит в папке [`web`](web/README.md).
 
 ```

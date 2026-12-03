@@ -19,6 +19,9 @@ import {
   getMealGroupIdentifier,
   normalizeMealGroupIdentifier,
 } from '../lib/saved-meal-groups'
+import { ExternalMealEditor } from './ExternalMealEditor'
+import { combinePlanNutrition, externalMealToFood, getExternalShopping, validateFoodBatch } from '../lib/external-meals'
+import type { ExternalMealPlan, ExternalMealPlanInput } from '../lib/types'
 
 const MENU_MONTHS = [
   'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
@@ -86,6 +89,7 @@ type PlannedMealDisplayGroup = {
 }
 
 type ShoppingListResult = {
+  omitted?: string[]
   from: string
   to: string
   items: Array<{
@@ -1937,6 +1941,14 @@ function SavedMealGroupCard({
 
 export function MealPlannerView() {
   const {
+    externalMealPlans,
+    externalMealPlansAvailability,
+    externalMealPlansError,
+    externalMealPlansBusy,
+    refreshExternalMealPlans,
+    createExternalMealPlan,
+    updateExternalMealPlan,
+    deleteExternalMealPlan,
     profile,
     savedProducts,
     savedMeals,
@@ -1969,6 +1981,8 @@ export function MealPlannerView() {
   const [ungroupingPlanId, setUngroupingPlanId] = useState<string | null>(null)
   const [regroupingGroupKey, setRegroupingGroupKey] = useState<string | null>(null)
   const [copyingToConsumption, setCopyingToConsumption] = useState(false)
+  const copyInFlightRef = useRef(false)
+  const [externalEditor, setExternalEditor] = useState<{ id?: string; initial: ExternalMealPlanInput } | null>(null)
   const [planError, setPlanError] = useState<string | null>(null)
   const [planNotice, setPlanNotice] = useState<string | null>(null)
   const [shoppingRangeOpen, setShoppingRangeOpen] = useState(false)
@@ -2029,13 +2043,15 @@ export function MealPlannerView() {
   )
   const selectedPlanItemCount = selectedPlanGroups.length + selectedPlanProducts.length
   const plannedDates = useMemo(
-    () => new Set(savedMealPlans.map((plan) => plan.planned_on)),
-    [savedMealPlans],
+    () => new Set([...savedMealPlans, ...externalMealPlans].map((plan) => plan.planned_on)),
+    [savedMealPlans, externalMealPlans],
   )
   const selectedDatePlans = useMemo(
     () => savedMealPlans.filter((plan) => plan.planned_on === selectedPlanDate),
     [savedMealPlans, selectedPlanDate],
   )
+  const selectedExternalMeals = useMemo(() => externalMealPlans.filter((meal) => meal.planned_on === selectedPlanDate), [externalMealPlans, selectedPlanDate])
+  const selectedDatePlanCount = selectedDatePlans.length + selectedExternalMeals.length
   const savedProductMap = useMemo(
     () => new Map(savedProducts.map((product) => [product.id, product])),
     [savedProducts],
@@ -2114,11 +2130,11 @@ export function MealPlannerView() {
       { weight: 0, calories: 0, proteins: 0, fats: 0, carbohydrates: 0 },
     )
     return {
-      totals,
+      ...combinePlanNutrition(totals, selectedExternalMeals),
       hasMissingData: [...selectedDatePlanNutrition.values()]
         .some((nutrition) => nutrition.hasMissingData),
     }
-  }, [selectedDatePlanNutrition])
+  }, [selectedDatePlanNutrition, selectedExternalMeals])
   const planMonthDays = new Date(
     visiblePlanMonth.getFullYear(),
     visiblePlanMonth.getMonth() + 1,
@@ -2203,6 +2219,7 @@ export function MealPlannerView() {
         borderStyle: 'thin' as const,
       }
       const firstProductRow = 4
+      if (shoppingResult.items.length === 0) throw new Error('Нет известных ингредиентов для экспорта. Укажите состав блюд.')
       const lastProductRow = firstProductRow + shoppingResult.items.length - 1
       const productRows: SheetData = shoppingResult.items.map((item, index) => {
         const excelRow = firstProductRow + index
@@ -2275,9 +2292,10 @@ export function MealPlannerView() {
           ...borderStyle,
         }],
         [{
-          value: `Период: ${fromLabel} — ${toLabel}`,
+          value: `Период: ${fromLabel} — ${toLabel}${shoppingResult.omitted?.length ? ` · НЕПОЛНЫЙ СПИСОК: без состава — ${shoppingResult.omitted.join(', ')}` : ''}`,
           columnSpan: 7,
-          height: 22,
+          height: shoppingResult.omitted?.length ? 60 : 22,
+          wrap: true,
           align: 'center',
           textColor: '#5D6B57',
           ...borderStyle,
@@ -2580,7 +2598,8 @@ export function MealPlannerView() {
   }
 
   const handleCopyToConsumption = async () => {
-    if (selectedDatePlans.length === 0) {
+    if (copyInFlightRef.current) return
+    if (selectedDatePlanCount === 0) {
       setPlanError('На выбранную дату нет сохранённых приёмов пищи')
       return
     }
@@ -2601,7 +2620,7 @@ export function MealPlannerView() {
       item,
       product: savedProductMap.get(item.saved_product_id),
     })))
-    if (products.length === 0) {
+    if (products.length === 0 && selectedExternalMeals.length === 0) {
       setPlanError('В выбранном приёме пищи нет продуктов')
       return
     }
@@ -2610,32 +2629,46 @@ export function MealPlannerView() {
       return
     }
 
-    const sourceDate = new Intl.DateTimeFormat('ru-RU', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    }).format(new Date(`${selectedPlanDate}T12:00:00`))
-    const confirmed = window.confirm(
-      `Скопировать все приёмы пищи, сохранённые на ${sourceDate}, в потребление за сегодня? Будут добавлены все продукты с указанными граммовками.`,
-    )
-    if (!confirmed) return
-
+    if (externalMealPlansAvailability === 'loading' || externalMealPlansAvailability === 'error' || externalMealPlansError) {
+      setPlanError('Обновите независимые приёмы пищи перед копированием полного плана')
+      return
+    }
+    copyInFlightRef.current = true
     setCopyingToConsumption(true)
     setPlanError(null)
     setPlanNotice(null)
     try {
-      await logFoodsToday(products.flatMap(({ item, product }) => product ? [{
-        productName: product.name,
-        weightGrams: item.weight_grams,
-        caloriesPer100g: product.calories_per_100g,
-        proteinsPer100g: product.proteins_per_100g,
-        fatsPer100g: product.fats_per_100g,
-        carbohydratesPer100g: product.carbohydrates_per_100g,
-      }] : []))
-      setPlanNotice('Все продукты добавлены в потребление за сегодня')
+      const independentFoods = selectedExternalMeals.map((meal) => {
+        let weight = meal.weight_grams
+        if (weight == null) {
+          const value = window.prompt(`Укажите реальный вес блюда «${meal.name}» в граммах. Вес используется только для копии в потребление.`)
+          if (value === null) throw new Error('Копирование отменено: вес блюда не указан')
+          weight = Number(value.trim().replace(',', '.'))
+        }
+        return externalMealToFood(meal, weight)
+      })
+      const foods = [...products.flatMap(({ item, product }) => product ? [{
+        productName: product.name, weightGrams: item.weight_grams,
+        caloriesPer100g: product.calories_per_100g, proteinsPer100g: product.proteins_per_100g,
+        fatsPer100g: product.fats_per_100g, carbohydratesPer100g: product.carbohydrates_per_100g,
+      }] : []), ...independentFoods]
+      validateFoodBatch(foods)
+      const sourceDate = new Intl.DateTimeFormat('ru-RU', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      }).format(new Date(`${selectedPlanDate}T12:00:00`))
+      const confirmed = window.confirm(
+        `Скопировать план на ${sourceDate} в потребление за сегодня? Будут добавлены продукты и независимые блюда с указанными граммовками.`,
+      )
+      if (!confirmed) return
+
+      await logFoodsToday(foods)
+      setPlanNotice('План добавлен в потребление за сегодня')
     } catch (error) {
       setPlanError(error instanceof Error ? error.message : 'Не удалось скопировать продукты в потребление')
     } finally {
+      copyInFlightRef.current = false
       setCopyingToConsumption(false)
     }
   }
@@ -2656,6 +2689,10 @@ export function MealPlannerView() {
   }
 
   const handleCalculateShopping = () => {
+    if (externalMealPlansAvailability === 'loading' || externalMealPlansAvailability === 'error' || externalMealPlansError) {
+      setShoppingError('Обновите независимые приёмы пищи перед расчётом полного списка закупок')
+      return
+    }
     if (!shoppingFrom || !shoppingTo) {
       setShoppingError('Выберите начальную и конечную даты периода')
       return
@@ -2668,7 +2705,8 @@ export function MealPlannerView() {
     const periodPlans = savedMealPlans.filter((plan) => (
       plan.planned_on >= shoppingFrom && plan.planned_on <= shoppingTo
     ))
-    if (periodPlans.length === 0) {
+    const externalShopping = getExternalShopping(externalMealPlans.filter((meal) => meal.planned_on >= shoppingFrom && meal.planned_on <= shoppingTo))
+    if (periodPlans.length === 0 && externalShopping.items.length === 0 && externalShopping.omitted.length === 0) {
       setShoppingError('В выбранном периоде нет запланированных приёмов пищи')
       return
     }
@@ -2687,17 +2725,17 @@ export function MealPlannerView() {
       }
     }
 
-    const items = [...productWeights.entries()]
-      .map(([productId, item]) => ({ productId, ...item }))
+    const items = [...[...productWeights.entries()]
+      .map(([productId, item]) => ({ productId, ...item })), ...externalShopping.items]
       .sort((left, right) => MENU_NAME_COLLATOR.compare(left.name, right.name))
-    if (items.length === 0) {
+    if (items.length === 0 && externalShopping.omitted.length === 0) {
       setShoppingError('В запланированных приёмах пищи нет продуктов')
       return
     }
 
     setShoppingError(null)
     setShoppingExportError(null)
-    setShoppingResult({ from: shoppingFrom, to: shoppingTo, items })
+    setShoppingResult({ from: shoppingFrom, to: shoppingTo, items, omitted: externalShopping.omitted })
   }
 
   const getPlanLabel = (plan: SavedMealPlan) => {
@@ -3026,11 +3064,13 @@ export function MealPlannerView() {
               </button>
             </div>
             <div className="meal-menu-plan-actions">
+              <button type="button" className="ghost compact" disabled={externalMealPlansAvailability !== 'available' || externalMealPlansBusy} onClick={() => setExternalEditor({ initial: { planned_on: selectedPlanDate, name: '', kcal: 0, protein_g: 0, fat_g: 0, carbs_g: 0, weight_grams: null, ingredients: [] } })}>Добавить с готовым КБЖУ</button>
+              <button type="button" className="ghost compact" disabled={externalMealPlansBusy} onClick={() => void refreshExternalMealPlans().catch(() => undefined)}>{externalMealPlansBusy ? 'Обновление…' : 'Обновить блюда'}</button>
               <button
                 type="button"
                 className="meal-menu-copy-consumption"
                 onClick={() => void handleCopyToConsumption()}
-                disabled={planBusy || copyingToConsumption || selectedDatePlans.length === 0}
+                disabled={planBusy || copyingToConsumption || selectedDatePlanCount === 0}
               >
                 <span className="meal-menu-copy-consumption-label">
                   {copyingToConsumption ? 'Копирование…' : 'Копировать в потребление'}
@@ -3098,8 +3138,11 @@ export function MealPlannerView() {
           </div>
           {planError && <p className="meal-menu-error" role="alert">{planError}</p>}
           {planNotice && <p className="meal-menu-plan-notice" role="status">{planNotice}</p>}
+          {externalMealPlansAvailability === 'loading' && <p className="muted" role="status">Загрузка независимых приёмов пищи…</p>}
+          {externalMealPlansAvailability === 'missing' && <p className="muted" role="status">Приёмы пищи с готовым КБЖУ пока недоступны. Владелец проекта должен выполнить add_food_log_nutrition_snapshot.sql и add_external_meal_plans.sql. Обычный планировщик доступен.</p>}
+          {externalMealPlansError && <p className="meal-menu-error" role="alert">Независимые приёмы пищи: {externalMealPlansError}. Ранее загруженные записи сохранены; попробуйте обновить список.</p>}
           <div className="meal-menu-day-plans">
-            {selectedDatePlans.length === 0 ? (
+            {selectedDatePlanCount === 0 ? (
               <p className="empty">На эту дату меню не запланировано</p>
             ) : selectedDatePlanDisplayGroups.map((displayGroup) => {
               const firstPlan = displayGroup.plans[0]
@@ -3122,18 +3165,37 @@ export function MealPlannerView() {
                 </div>
               )
             })}
-            {selectedDatePlans.length > 1 && (
+            {selectedExternalMeals.map((meal: ExternalMealPlan) => (
+              <article key={meal.id} className="meal-menu-day-plan external-meal-card">
+                <header><strong>{meal.name}</strong>{meal.source === 'chatgpt' && <small className="external-meal-source">ChatGPT</small>}</header>
+                <p>{formatNumber(meal.kcal, 2)} ккал · Б {formatNumber(meal.protein_g, 2)} г · Ж {formatNumber(meal.fat_g, 2)} г · У {formatNumber(meal.carbs_g, 2)} г</p>
+                <p>{meal.weight_grams == null ? 'Вес не указан' : `Вес: ${formatNumber(meal.weight_grams)} г`}</p>
+                {meal.ingredients.length > 0 ? <details><summary>Состав</summary><ul>{meal.ingredients.map((ingredient, index) => <li key={index}>{ingredient.name} — {formatNumber(ingredient.weight_grams)} г</li>)}</ul></details> : <p className="muted">Состав не указан — блюдо не войдёт в список закупок.</p>}
+                <div className="meal-menu-plan-actions">
+                  <button type="button" className="ghost compact" disabled={externalMealPlansBusy || copyingToConsumption} onClick={() => setExternalEditor({ id: meal.id, initial: meal })}>Редактировать</button>
+                  <button type="button" className="ghost compact" disabled={externalMealPlansBusy || copyingToConsumption} onClick={async () => {
+                    if (!window.confirm(`Удалить «${meal.name}» из плана?`)) return
+                    try { await deleteExternalMealPlan(meal.id) }
+                    catch (error) { setPlanError(error instanceof Error ? error.message : 'Не удалось удалить блюдо') }
+                  }}>Удалить</button>
+                </div>
+              </article>
+            ))}
+            {selectedDatePlanCount > 0 && (
               <div className="meal-menu-day-plan-total" aria-label="Общие КБЖУ запланированных приёмов пищи">
                 <strong>Общие КБЖУ</strong>
+                <span>Записей: {selectedDatePlanCount}</span>
                 <span>{selectedDateTotals.hasMissingData ? '—' : `${formatNumber(selectedDateTotals.totals.calories, 0)} ккал`}</span>
                 <span>Б {selectedDateTotals.hasMissingData ? '—' : `${formatNumber(selectedDateTotals.totals.proteins)} г`}</span>
                 <span>Ж {selectedDateTotals.hasMissingData ? '—' : `${formatNumber(selectedDateTotals.totals.fats)} г`}</span>
                 <span>У {selectedDateTotals.hasMissingData ? '—' : `${formatNumber(selectedDateTotals.totals.carbohydrates)} г`}</span>
+                <span>{selectedDateTotals.hasMissingData ? 'Вес: —' : `${selectedDateTotals.hasUnknownWeight ? 'Известный вес' : 'Вес'}: ${formatNumber(selectedDateTotals.totals.weight)} г${selectedDateTotals.hasUnknownWeight ? ' (часть блюд без веса)' : ''}`}</span>
               </div>
             )}
           </div>
         </div>
       </section>
+      {externalEditor && <ExternalMealEditor initial={externalEditor.initial} onClose={() => setExternalEditor(null)} onSave={(data) => externalEditor.id ? updateExternalMealPlan(externalEditor.id, data) : createExternalMealPlan(data)} />}
       {planPickerOpen && (
         <div
           className="modal-overlay meal-menu-plan-picker-modal-overlay"
@@ -3486,6 +3548,7 @@ export function MealPlannerView() {
                 ×
               </button>
             </header>
+            {Boolean(shoppingResult.omitted?.length) && <p className="banner error" role="status">Неполный список: не включены блюда без состава — {shoppingResult.omitted?.join(', ')}.</p>}
             <div className="meal-menu-shopping-table-wrap">
               <table className="meal-menu-shopping-table">
                 <thead>
