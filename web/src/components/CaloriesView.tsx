@@ -441,6 +441,12 @@ export function CaloriesView() {
       )
 
       if (savedProduct) {
+        if (food.nutrition_is_snapshot && (
+          savedProduct.calories_per_100g !== food.calories_per_100g
+          || savedProduct.proteins_per_100g !== food.proteins_per_100g
+          || savedProduct.fats_per_100g !== food.fats_per_100g
+          || savedProduct.carbohydrates_per_100g !== food.carbohydrates_per_100g
+        )) throw new Error('В каталоге уже есть продукт с таким названием и другим КБЖУ. Для сохранения блюда добавьте его в «Продукты» под отдельным названием.')
         await setSavedProductFavorite(savedProduct.id, isFavorite)
         return
       }
@@ -458,7 +464,7 @@ export function CaloriesView() {
       )
     } catch (err) {
       console.error('Error adding food to favorites:', err)
-      alert('Не удалось добавить продукт в избранное')
+      alert(err instanceof Error ? err.message : 'Не удалось добавить продукт в избранное')
     } finally {
       setFavoriteFoodId(null)
     }
@@ -822,7 +828,13 @@ export function CaloriesView() {
                 {foodLogs.map((food) => {
                   const consumed = (food.weight_grams / 100) * food.calories_per_100g
                   const savedProduct = savedProducts.find(
-                    (product) => product.name.trim().toLocaleLowerCase('ru-RU') === food.product_name.trim().toLocaleLowerCase('ru-RU'),
+                    (product) => product.name.trim().toLocaleLowerCase('ru-RU') === food.product_name.trim().toLocaleLowerCase('ru-RU')
+                      && (!food.nutrition_is_snapshot || (
+                        product.calories_per_100g === food.calories_per_100g
+                        && product.proteins_per_100g === food.proteins_per_100g
+                        && product.fats_per_100g === food.fats_per_100g
+                        && product.carbohydrates_per_100g === food.carbohydrates_per_100g
+                      )),
                   )
                   return (
                     <li key={food.id} className="food-item">

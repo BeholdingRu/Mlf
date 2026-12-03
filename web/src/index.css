@@ -11218,3 +11218,22 @@ button.meal-menu-plan-group-marker.inactive:disabled {
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+
+.external-meal-card {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.external-meal-card header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.external-meal-card p { margin: 0; }
+.external-meal-source { color: var(--muted); font-size: 0.75rem; }
+.external-meal-editor { width: min(680px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; }
+.external-meal-editor fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 12px; min-width: 0; }
+.external-meal-editor label { display: grid; gap: 4px; min-width: 0; }
+.external-meal-editor input { width: 100%; min-width: 0; }
+.external-meal-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.external-meal-ingredient { display: grid; grid-template-columns: minmax(0, 1fr) minmax(80px, 0.5fr) auto; align-items: end; gap: 8px; }
+@media (max-width: 480px) {
+  .external-meal-fields { grid-template-columns: 1fr; }
+}

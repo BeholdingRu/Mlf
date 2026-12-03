@@ -46,6 +46,8 @@ import {
   subscribeBibleDailyReading,
 } from '../lib/bible-daily-reading'
 import { useAuth } from '../hooks/useAuth'
+import { useExternalMealPlans } from '../hooks/useExternalMealPlans'
+import { normalizeFoodLog, validateFoodBatch } from '../lib/external-meals'
 import { DataContext, type DataContextValue } from './data-context'
 import { BIBLE_GROWTH_TOTAL_STEPS } from '../lib/bible-growth'
 import {
@@ -291,6 +293,7 @@ async function loadAllDatabaseRows<T>(
 export function DataProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const userId = user?.id
+  const externalMeals = useExternalMealPlans(userId)
   const userEmail = user?.email ?? ''
   const [profile, setProfile] = useState<Profile | null>(null)
   const [tasks, setTasks] = useState<Task[]>([])
@@ -544,14 +547,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       normalizedSavedProducts.map((product) => [product.name.trim().toLocaleLowerCase('ru-RU'), product]),
     )
     const normalizeFoodLogs = (logs: unknown) => (logs as FoodLog[]).map((food) => {
-      const lacksNutrition = !food.proteins_per_100g && !food.fats_per_100g && !food.carbohydrates_per_100g
-      const savedProduct = savedProductsByName.get(food.product_name.trim().toLocaleLowerCase('ru-RU'))
-      return {
-        ...food,
-        proteins_per_100g: lacksNutrition ? savedProduct?.proteins_per_100g ?? 0 : food.proteins_per_100g,
-        fats_per_100g: lacksNutrition ? savedProduct?.fats_per_100g ?? 0 : food.fats_per_100g,
-        carbohydrates_per_100g: lacksNutrition ? savedProduct?.carbohydrates_per_100g ?? 0 : food.carbohydrates_per_100g,
-      }
+      return normalizeFoodLog(food, savedProductsByName)
     })
     const normalizedFoodHistory = normalizeFoodLogs(foodHistoryRes.data ?? [])
     const profileToday = isoDateInTimeZone(nextProfile.time_zone)
@@ -1120,6 +1116,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<DataContextValue>(
     () => ({
+      ...externalMeals,
       profile,
       tasks: tasks.filter((task) => !isTaskSeparator(task)),
       taskSeparators: tasks.filter(isTaskSeparator),
@@ -2023,6 +2020,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       async logFoodsToday(foods) {
         if (!user) throw new Error('Пользователь не авторизован')
         if (foods.length === 0) return
+        validateFoodBatch(foods)
+        const includesSnapshots = foods.some((food) => food.nutritionIsSnapshot)
 
         const today = isoDateInTimeZone(profile?.time_zone)
         const rows = foods.map((food) => {
@@ -2052,14 +2051,22 @@ export function DataProvider({ children }: { children: ReactNode }) {
             proteins_per_100g: food.proteinsPer100g,
             fats_per_100g: food.fatsPer100g,
             carbohydrates_per_100g: food.carbohydratesPer100g,
+            // Keep mixed JSON rows homogeneous: PostgREST may turn missing
+            // properties into null. Without snapshots omit the new column so
+            // ordinary plans still work before this migration is applied.
+            ...(includesSnapshots ? { nutrition_is_snapshot: Boolean(food.nutritionIsSnapshot) } : {}),
           }
         })
 
-        const { error: insertError } = await requireSupabase()
+        const { data: savedRows, error: insertError } = await requireSupabase()
           .from('daily_food_logs')
           .insert(rows)
-        if (insertError) throw insertError
-        const insertedFoods = rows as FoodLog[]
+          .select('*')
+        if (insertError) {
+          if (['PGRST204', '42703'].includes(insertError.code) && insertError.message.includes('nutrition_is_snapshot')) throw new Error('Для копирования независимых блюд выполните миграцию add_food_log_nutrition_snapshot.sql')
+          throw insertError
+        }
+        const insertedFoods = (savedRows ?? []) as FoodLog[]
         setFoodLogs((previous) => [...previous, ...insertedFoods])
         const nextHistoryLogs = [...foodHistoryLogsRef.current, ...insertedFoods]
         foodHistoryLogsRef.current = nextHistoryLogs
@@ -3276,6 +3283,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       },
     }),
     [
+      externalMeals,
       profile,
       tasks,
       completions,

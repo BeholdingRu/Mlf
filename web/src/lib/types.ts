@@ -176,6 +176,7 @@ export type MindfulnessCategory = {
 export type CabinetTab = 'daily' | 'all' | 'calories' | 'training' | 'diary' | 'path'
 
 export type FoodLog = {
+  nutrition_is_snapshot?: boolean
   id: string
   user_id: string
   logged_on: string
@@ -234,6 +235,47 @@ export type SavedMealPlan = {
   product_items?: SavedMealItem[]
   detached_group_signature?: string | null
   created_at: string
+}
+
+export type ExternalMealIngredient = { name: string; weight_grams: number }
+export type ExternalMealPlanInput = {
+  planned_on: string
+  name: string
+  kcal: number
+  protein_g: number
+  fat_g: number
+  carbs_g: number
+  weight_grams: number | null
+  ingredients: ExternalMealIngredient[]
+}
+export type ExternalMealPlan = ExternalMealPlanInput & {
+  id: string
+  user_id: string
+  source: 'manual' | 'chatgpt'
+  external_request_id: string | null
+  created_at: string
+  updated_at: string
+}
+export type ExternalMealCommand = {
+  schema_version: 1
+  external_request_id: string
+  date: string
+  name: string
+  kcal: number
+  protein_g: number
+  fat_g: number
+  carbs_g: number
+  weight_grams?: number
+  ingredients?: ExternalMealIngredient[]
+}
+export type FoodLogInput = {
+  productName: string
+  weightGrams: number
+  caloriesPer100g: number
+  proteinsPer100g: number
+  fatsPer100g: number
+  carbohydratesPer100g: number
+  nutritionIsSnapshot?: boolean
 }
 
 export type SavedExercise = {

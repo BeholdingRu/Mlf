@@ -1,4 +1,5 @@
 import { createContext } from 'react'
+import type { useExternalMealPlans } from '../hooks/useExternalMealPlans'
 import type {
   ExerciseCategory,
   ExerciseType,
@@ -8,6 +9,7 @@ import type {
   BibleVerse,
   DiaryStatisticsTargets,
   FoodLog,
+  FoodLogInput,
   MindfulnessCategory,
   MindfulnessNote,
   PathDay,
@@ -30,7 +32,7 @@ import type { FontScale, InterfaceStyleId, ShabbatThemeId, ThemeId } from '../li
 import type { ProductCategory } from '../lib/product-categories'
 import type { TaskSeparatorStyle } from '../lib/task-separator-styles'
 
-export type DataContextValue = {
+export type DataContextValue = ReturnType<typeof useExternalMealPlans> & {
   profile: Profile | null
   tasks: Task[]
   taskSeparators: Task[]
@@ -116,14 +118,7 @@ export type DataContextValue = {
   updateMindfulnessNote: (id: string, title: string, content: string, categoryId: string) => Promise<void>
   deleteMindfulnessNote: (id: string) => Promise<void>
   logFoodToday: (productName: string, weightGrams: number, caloriesPer100g: number, proteinsPer100g: number, fatsPer100g: number, carbohydratesPer100g: number) => Promise<void>
-  logFoodsToday: (foods: Array<{
-    productName: string
-    weightGrams: number
-    caloriesPer100g: number
-    proteinsPer100g: number
-    fatsPer100g: number
-    carbohydratesPer100g: number
-  }>) => Promise<void>
+  logFoodsToday: (foods: FoodLogInput[]) => Promise<void>
   logFoodOnDate: (loggedOn: string, productName: string, weightGrams: number, caloriesPer100g: number, proteinsPer100g: number, fatsPer100g: number, carbohydratesPer100g: number) => Promise<void>
   updateFoodLogWeight: (id: string, weightGrams: number) => Promise<void>
   updateFoodLogProductName: (id: string, productName: string) => Promise<void>

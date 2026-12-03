@@ -13,6 +13,7 @@ const keyVersions = new Map<string, number>()
 
 export const databaseReadKeys = {
   userPrefix: (userId: string) => `user:${userId}:`,
+  externalMealPlans: (userId: string) => `user:${userId}:external-meal-plans`,
   calorieNormHistory: (userId: string) => `user:${userId}:calorie-norm-history`,
   bibleChapter: (bookOrder: number, chapter: number, includeTorahPortions: boolean) => (
     `bible:chapter:${includeTorahPortions ? 'annual' : 'plain'}:${bookOrder}:${chapter}`
