@@ -1,0 +1,4 @@
+# Configuration only. No deployment command, database credentials or secrets.
+[functions.mlf-bridge-import]
+verify_jwt = false
+entrypoint = "./functions/mlf-bridge-import/index.ts"

@@ -1,9 +1,9 @@
-import type { ExternalMealCommand, ExternalMealPlan, ExternalMealPlanInput, FoodLog, FoodLogInput, SavedProduct } from './types'
+import type { ExternalMealPlan, ExternalMealPlanInput, FoodLog, FoodLogInput, SavedProduct } from './types'
+export { validateExternalMealCommand } from '../../supabase/functions/_shared/bridge-command.ts'
 
 export const EXTERNAL_NUTRITION_MAX = 9_999_999_999.99 // numeric(12,2)
 export const FOOD_WEIGHT_MAX = 9_999_999.9 // numeric(8,1)
 export const FOOD_NUTRITION_MAX = 9999.99 // numeric(6,2)
-const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export function isCalendarDate(value: unknown): value is string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value < '0001-01-01') return false
@@ -44,18 +44,6 @@ export function validateExternalMealInput(value: unknown): ExternalMealPlanInput
       return { name: name(item.name), weight_grams: precision(numeric(item.weight_grams, FOOD_WEIGHT_MAX, true), 1) }
     }),
   }
-}
-
-// Future bridge payload only: no user_id, credentials, API or database write here.
-export function validateExternalMealCommand(value: unknown): ExternalMealCommand {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Ожидается JSON-объект команды')
-  const row = value as Record<string, unknown>
-  const allowed = new Set(['schema_version', 'external_request_id', 'date', 'name', 'kcal', 'protein_g', 'fat_g', 'carbs_g', 'weight_grams', 'ingredients'])
-  if (Object.keys(row).some((key) => !allowed.has(key))) throw new Error('Команда содержит неизвестные поля')
-  if (row.schema_version !== 1 || typeof row.external_request_id !== 'string' || !uuidPattern.test(row.external_request_id)) throw new Error('Проверьте версию команды и external_request_id')
-  if (row.weight_grams === null || row.ingredients === null) throw new Error('Необязательные поля нужно опустить, если значения неизвестны')
-  const data = validateExternalMealInput({ ...row, planned_on: row.date })
-  return { schema_version: 1, external_request_id: row.external_request_id, date: data.planned_on, name: data.name, kcal: data.kcal, protein_g: data.protein_g, fat_g: data.fat_g, carbs_g: data.carbs_g, ...(data.weight_grams == null ? {} : { weight_grams: data.weight_grams }), ingredients: data.ingredients }
 }
 
 export function isExternalMealTableMissing(error: { code?: string; message?: string } | null): boolean {

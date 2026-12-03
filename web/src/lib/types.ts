@@ -256,18 +256,7 @@ export type ExternalMealPlan = ExternalMealPlanInput & {
   created_at: string
   updated_at: string
 }
-export type ExternalMealCommand = {
-  schema_version: 1
-  external_request_id: string
-  date: string
-  name: string
-  kcal: number
-  protein_g: number
-  fat_g: number
-  carbs_g: number
-  weight_grams?: number
-  ingredients?: ExternalMealIngredient[]
-}
+export type { BridgeCommand as ExternalMealCommand } from '../../supabase/functions/_shared/bridge-command'
 export type FoodLogInput = {
   productName: string
   weightGrams: number
