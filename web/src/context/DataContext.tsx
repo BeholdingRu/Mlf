@@ -1315,6 +1315,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
         if (currentTask && isTaskSeparator(currentTask)) {
           throw new Error('Разделитель нельзя перезапускать как задачу')
         }
+        if (!currentTask?.withdrawal_syndrome) throw new Error('Негативная привычка не найдена. Обновите страницу.')
+        if (!Array.isArray(currentTask.withdrawal_restart_history)) {
+          throw new Error('Для сохранения истории сбросов требуется обновление базы данных. После обновления перезагрузите страницу.')
+        }
         const tomorrow = parseISODate(isoDateInTimeZone(profile?.time_zone))
         tomorrow.setDate(tomorrow.getDate() + 1)
         const { data, error: updError } = await requireSupabase()

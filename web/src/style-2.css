@@ -1220,11 +1220,14 @@
     backdrop-filter: none;
   }
 
-  :root[data-interface-style='style-2'] .mobile-sidebar-toggle {
-    width: calc(100% - 20px);
+  :root[data-interface-style='style-2'] .mobile-sidebar-bar {
+    gap: 8px;
+    margin: 8px 10px 4px;
+  }
+
+  :root[data-interface-style='style-2'] :is(.mobile-sidebar-toggle, .mobile-page-refresh) {
     min-height: 46px;
     height: auto;
-    margin: 8px 10px 4px;
     padding: 8px 14px;
     border: 1px solid var(--future-edge);
     border-radius: 999px;
@@ -1233,6 +1236,13 @@
     color: var(--ink);
     font-family: var(--sans);
     text-transform: none;
+  }
+
+  :root[data-interface-style='style-2'] .mobile-page-refresh {
+    flex-basis: var(--mobile-sidebar-toggle-height);
+    width: var(--mobile-sidebar-toggle-height);
+    padding: 0;
+    border-radius: 50%;
   }
 
   :root[data-interface-style='style-2'] .sidebar-primary-controls :is(

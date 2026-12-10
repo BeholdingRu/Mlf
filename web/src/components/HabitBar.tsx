@@ -1,4 +1,5 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
+import { InfoPopover } from './InfoPopover'
 
 type HabitBarProps = {
   value: number
@@ -13,6 +14,7 @@ export function HabitBar({ value, label = 'формирование привыч
   const displayValue = Number(clamped).toFixed(2)
   const [phaseInfoOpen, setPhaseInfoOpen] = useState(false)
   const phaseInfoId = useId()
+  const phaseInfoButtonRef = useRef<HTMLButtonElement>(null)
 
   return (
     <div className="habit">
@@ -22,6 +24,7 @@ export function HabitBar({ value, label = 'формирование привыч
           {phaseInfo && (
             <div className="habit-phase-info-wrap">
               <button
+                ref={phaseInfoButtonRef}
                 type="button"
                 className="info-button habit-phase-info-button"
                 aria-label={`Информация: ${label}`}
@@ -31,7 +34,17 @@ export function HabitBar({ value, label = 'формирование привыч
               >
                 i
               </button>
-              {phaseInfoOpen && <div id={phaseInfoId} className="habit-phase-info" role="status">{phaseInfo}</div>}
+              {phaseInfoOpen && (
+                <InfoPopover
+                  id={phaseInfoId}
+                  title={label}
+                  text={phaseInfo}
+                  className="habit-phase-info"
+                  anchorRef={phaseInfoButtonRef}
+                  onClose={() => setPhaseInfoOpen(false)}
+                  alwaysDialog
+                />
+              )}
             </div>
           )}
         </div>

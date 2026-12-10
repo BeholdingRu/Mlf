@@ -117,7 +117,13 @@ export type Task = {
   countdown_enabled: boolean
   withdrawal_started_on: string | null
   withdrawal_restart_on: string | null
+  withdrawal_restart_history?: WithdrawalRestartHistoryEntry[]
   created_at: string
+}
+
+export type WithdrawalRestartHistoryEntry = {
+  reset_on: string
+  legacy?: true
 }
 
 export type TaskInvertedLogicHistoryEntry = {

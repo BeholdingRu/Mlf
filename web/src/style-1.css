@@ -841,7 +841,11 @@
     content: '';
   }
 
-  :root[data-interface-style='style-1'] .cabinet .mobile-sidebar-toggle {
+  :root[data-interface-style='style-1'] .cabinet .mobile-sidebar-bar {
+    gap: 6px;
+  }
+
+  :root[data-interface-style='style-1'] .cabinet :is(.mobile-sidebar-toggle, .mobile-page-refresh) {
     border: 1px solid var(--retro-amber);
     border-radius: 1px;
     background: var(--panel);

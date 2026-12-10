@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { HabitBar } from './HabitBar'
+import { InfoPopover } from './InfoPopover'
 import { useData } from '../hooks/useData'
 import { useTaskOrderDrag } from '../hooks/useTaskOrderDrag'
 import { daysInclusive, isoDateInTimeZone, millisecondsUntilNextDayInTimeZone, parseISODate, percent } from '../lib/dates'
@@ -11,6 +12,7 @@ import {
   russianMissedDays,
 } from '../lib/task-progress'
 import { getWithdrawalPhase } from '../lib/withdrawal-phase'
+import { formatWithdrawalHistory } from '../lib/withdrawal-history'
 import { isBibleReadingTask } from '../lib/bible-books'
 import { isSabbathSchoolTask } from '../lib/sabbath-school-task'
 import {
@@ -129,6 +131,8 @@ export function DailyTasks({ onContinueBibleReading }: { onContinueBibleReading?
   const [newCountdownEnabled, setNewCountdownEnabled] = useState(taskSettingsDraft?.newCountdownEnabled ?? false)
   const [withdrawalSyndromeInfoOpen, setWithdrawalSyndromeInfoOpen] = useState(false)
   const [invertedLogicInfoOpen, setInvertedLogicInfoOpen] = useState(false)
+  const withdrawalInfoButtonRef = useRef<HTMLButtonElement>(null)
+  const invertedInfoButtonRef = useRef<HTMLButtonElement>(null)
   const [negativeHabitsListOpen, setNegativeHabitsListOpen] = useState(false)
   const [negativeHabitsSettingsOpen, setNegativeHabitsSettingsOpen] = useState(false)
   const [negativeHabitsListPinOpen, setNegativeHabitsListPinOpen] = useState(false)
@@ -850,7 +854,7 @@ export function DailyTasks({ onContinueBibleReading }: { onContinueBibleReading?
                       ? `Осталось ${russianDays(countdownProgress.remainingDays)}${countdownProgress.missedDays > 0 ? ` · ${russianMissedDays(countdownProgress.missedDays)}` : ''}`
                       : habitFormed ? 'привычка сформирована' : undefined)}
                     valueLabel={withdrawalPhase ? withdrawalPhase.preparing ? null : withdrawalPhase.clean ? `${withdrawalPhase.freedomDays} дней свободы` : `осталось ${withdrawalPhase.remainingDays} дн.` : undefined}
-                    phaseInfo={withdrawalPhase?.info}
+                    phaseInfo={withdrawalPhase ? formatWithdrawalHistory(task, testToday, profile?.time_zone) : undefined}
                     hideTrack={withdrawalPhase?.clean}
                   />
                   {task.inverted_logic && invertedConfirmationTaskId === task.id && !doneToday && (
@@ -946,6 +950,7 @@ export function DailyTasks({ onContinueBibleReading }: { onContinueBibleReading?
                 <span>Негативная привычка/зависимость</span>
               </label>
               <button
+                ref={withdrawalInfoButtonRef}
                 type="button"
                 className="info-button"
                 aria-label="Информация о негативной привычке или зависимости"
@@ -959,9 +964,14 @@ export function DailyTasks({ onContinueBibleReading }: { onContinueBibleReading?
                 i
               </button>
               {withdrawalSyndromeInfoOpen && (
-                <p id="withdrawal-syndrome-info" className="withdrawal-syndrome-info">
-                  Если у вас есть биохимическая зависимость (алкогольная, никотиновая или другая), вы можете использовать эту функцию. Она покажет, сколько примерно времени осталось до момента, когда зависимость перестанет влиять на вашу жизнь. Всего будет три этапа: острый, подострый и пролонгированный. Отмечать эту задачу не нужно: она будет фиксироваться как выполненная автоматически. Сроки этапов взяты из личного опыта автора; это максимальные сроки, которые приводят различные исследования.
-                </p>
+                <InfoPopover
+                  id="withdrawal-syndrome-info"
+                  title="Негативная привычка/зависимость"
+                  text="Если у вас есть биохимическая зависимость (алкогольная, никотиновая или другая), вы можете использовать эту функцию. Она покажет, сколько примерно времени осталось до момента, когда зависимость перестанет влиять на вашу жизнь. Всего будет три этапа: острый, подострый и пролонгированный. Отмечать эту задачу не нужно: она будет фиксироваться как выполненная автоматически. Сроки этапов взяты из личного опыта автора; это максимальные сроки, которые приводят различные исследования."
+                  className="withdrawal-syndrome-info"
+                  anchorRef={withdrawalInfoButtonRef}
+                  onClose={() => setWithdrawalSyndromeInfoOpen(false)}
+                />
               )}
             </div>
             <div className="task-logic-flags">
@@ -979,6 +989,7 @@ export function DailyTasks({ onContinueBibleReading }: { onContinueBibleReading?
                   <span>Инверсия логики</span>
                 </label>
                 <button
+                  ref={invertedInfoButtonRef}
                   type="button"
                   className="info-button"
                   aria-label="Информация об инверсии логики"
@@ -992,9 +1003,14 @@ export function DailyTasks({ onContinueBibleReading }: { onContinueBibleReading?
                   i
                 </button>
                 {invertedLogicInfoOpen && (
-                  <p id="inverted-logic-info" className="withdrawal-syndrome-info">
-                    Если включить, то подтверждение задачи будет считаться провалом, редактирование задачи при этом будет заблокированно на сутки
-                  </p>
+                  <InfoPopover
+                    id="inverted-logic-info"
+                    title="Инверсия логики"
+                    text="Если включить, то подтверждение задачи будет считаться провалом, редактирование задачи при этом будет заблокированно на сутки"
+                    className="withdrawal-syndrome-info"
+                    anchorRef={invertedInfoButtonRef}
+                    onClose={() => setInvertedLogicInfoOpen(false)}
+                  />
                 )}
               </div>
               <div className="withdrawal-syndrome-setting countdown-setting">
