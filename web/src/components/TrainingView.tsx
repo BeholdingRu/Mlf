@@ -4,6 +4,8 @@ import { isoDateInTimeZone, localISODate, parseISODate } from '../lib/dates'
 import type { ExerciseCategory, ExerciseType, SavedExercise, ScheduledExercise } from '../lib/types'
 import { ExerciseStatistics } from './ExerciseStatistics'
 import { FluidSubtabIndicator } from './FluidSubtabIndicator'
+import { copyDropSets, finishExerciseSet, getExerciseSet, getExerciseWorkedWeight, MAX_EXERCISE_SETS, prepareExercisePatch } from '../lib/drop-sets'
+import type { ScheduledExercisePatch } from '../lib/types'
 
 type TrainingSubTab = 'workouts' | 'schedule' | 'exercises'
 
@@ -140,10 +142,10 @@ export function TrainingView() {
     }])))
   }
   const copyDialogRef = useRef<HTMLDivElement>(null)
-  const renderCopyField = (exercise: ScheduledExercise, field: keyof ExerciseParametersDraft, label: string, fallback: string | number | null) => {
+  const renderCopyField = (exercise: ScheduledExercise, field: 'weight' | 'repetitions' | 'sets' | 'restDuration', label: string, fallback: string | number | null) => {
     const draft = copySourceDate === exercise.planned_on ? copyDrafts[exercise.id] : undefined
     if (!draft) return fallback ?? '—'
-    return <input className="copy-workout-input" type="text" inputMode={field === 'restDuration' ? 'text' : field === 'weight' ? 'decimal' : 'numeric'} aria-label={`${label}: ${exercise.exercise_name}`} placeholder={field === 'restDuration' ? 'мм:сс' : '—'} value={draft[field]} disabled={copySaving || (field === 'restDuration' && !draft.restTimerEnabled)} onChange={(event) => setCopyDrafts((previous) => ({ ...previous, [exercise.id]: { ...previous[exercise.id], [field]: event.target.value } }))} />
+    return <input className="copy-workout-input" type="text" inputMode={field === 'restDuration' ? 'text' : field === 'weight' ? 'decimal' : 'numeric'} aria-label={`${label}: ${exercise.exercise_name}`} placeholder={field === 'restDuration' ? 'мм:сс' : '—'} value={draft[field]} disabled={copySaving || (field === 'restDuration' && !draft.restTimerEnabled && !exercise.drop_set_enabled)} onChange={(event) => setCopyDrafts((previous) => ({ ...previous, [exercise.id]: { ...previous[exercise.id], [field]: event.target.value } }))} />
   }
   const copyButtonRef = useRef<HTMLButtonElement>(null)
   const workoutHistory = useMemo(() => {
@@ -206,14 +208,13 @@ export function TrainingView() {
         }
         const rest = draft.restDuration.trim()
         if (draft.restTimerEnabled && rest && !/^\d+:[0-5][0-9]$/.test(rest)) throw new Error('Введите отдых в формате мм:сс, например 01:30')
-        return [id, {
+        const source = scheduledExercises.find((exercise) => exercise.id === id)!
+        return [id, prepareExercisePatch(source, copyDropSets(source, {
           weight_kg: numberValue(draft.weight, true),
           repetitions: numberValue(draft.repetitions, false),
           sets: numberValue(draft.sets, false),
-          rest_duration: draft.restTimerEnabled ? rest || null : null,
-          rest_timer_enabled: draft.restTimerEnabled,
-          double_volume: draft.doubleVolume,
-        }]
+          rest_duration: draft.restTimerEnabled || source.drop_set_enabled ? rest || '00:00' : null,
+        }))]
       }))
       await copyScheduledWorkout(copySourceDate, copyTargetDate, parameters)
       setScheduleCommonBlockOpen(true)
@@ -439,20 +440,13 @@ export function TrainingView() {
                   <div className="food-details">
                     <div className="food-name">{index + 1}. {exercise.exercise_name}</div>
                     <div className="food-info">
-                      {exercise.category} · {exercise.exercise_type} · Таймер отдыха: {exercise.rest_timer_enabled ? 'включен' : 'выключен'}
+                      {exercise.category} · {exercise.exercise_type} · Таймер отдыха: {exercise.rest_timer_enabled || exercise.drop_set_enabled ? 'включен' : 'выключен'}
                       {exercise.double_volume && ' · Объём работы: двойной'}
                     </div>
                     <WorkoutExerciseFields
                       exercise={exercise}
                       showExecutionControls
-                      onSave={async (patch) => {
-                        try {
-                          await updateScheduledExercise(exercise.id, patch)
-                        } catch (err) {
-                          console.error('Error updating workout exercise:', err)
-                          alert('Не удалось сохранить параметры упражнения')
-                        }
-                      }}
+                      onSave={(patch) => updateScheduledExercise(exercise.id, patch)}
                     />
                   </div>
                 </li>
@@ -592,19 +586,12 @@ export function TrainingView() {
                       <div className="food-details">
                         <div className="food-name">{index + 1}. {exercise.exercise_name}</div>
                         <div className="food-info">
-                          {exercise.category} · {exercise.exercise_type} · Таймер отдыха: {exercise.rest_timer_enabled ? 'включен' : 'выключен'}
+                          {exercise.category} · {exercise.exercise_type} · Таймер отдыха: {exercise.rest_timer_enabled || exercise.drop_set_enabled ? 'включен' : 'выключен'}
                           {exercise.double_volume && ' · Объём работы: двойной'}
                         </div>
                         <WorkoutExerciseFields
                           exercise={exercise}
-                          onSave={async (patch) => {
-                            try {
-                              await updateScheduledExercise(exercise.id, patch)
-                            } catch (err) {
-                              console.error('Error updating planned exercise:', err)
-                              alert('Не удалось сохранить параметры упражнения')
-                            }
-                          }}
+                          onSave={(patch) => updateScheduledExercise(exercise.id, patch)}
                         />
                       </div>
                       <div className="food-actions">
@@ -792,13 +779,13 @@ export function TrainingView() {
                             </label>
                           </td>
                         )}
-                        <td>{exercise.exercise_name}{exercise.double_volume && <DoubleVolumeIcon />}
+                        <td>{exercise.exercise_name}{exercise.double_volume && <DoubleVolumeIcon />}{exercise.drop_set_enabled && <small className="drop-set-heading"> · Дроп сет</small>}
                         </td>
                         <td>{exercise.category}</td>
                         <td>{renderCopyField(exercise, 'weight', 'Вес', exercise.weight_kg)}</td>
                         <td>{renderCopyField(exercise, 'repetitions', 'Повторения', exercise.repetitions)}</td>
                         <td>{renderCopyField(exercise, 'sets', 'Подходы', exercise.sets)}</td>
-                        <td>{renderCopyField(exercise, 'restDuration', 'Отдых', exercise.rest_timer_enabled ? exercise.rest_duration || '—' : 'Выключен')}</td>
+                        <td>{renderCopyField(exercise, 'restDuration', 'Отдых', exercise.rest_timer_enabled || exercise.drop_set_enabled ? exercise.rest_duration || '—' : 'Выключен')}</td>
                       </tr>
                     )))}
                   </tbody>
@@ -882,18 +869,12 @@ export function TrainingView() {
 type WorkoutExerciseFieldsProps = {
   exercise: ScheduledExercise
   showExecutionControls?: boolean
-  onSave: (patch: {
-    weight_kg?: number | null
-    repetitions?: number | null
-    sets?: number | null
-    rest_duration?: string | null
-    parameters_locked?: boolean
-    completed?: boolean
-  }) => Promise<void>
+  onSave: (patch: ScheduledExercisePatch) => Promise<void>
 }
 
 type ExerciseExecutionState = {
   started: boolean
+  setInProgress: boolean
   remainingSets: number
   restEndsAt: number | null
   completed: boolean
@@ -904,7 +885,11 @@ type ExerciseParametersDraft = {
   repetitions: string
   sets: string
   restDuration: string
+  dropSetEnabled?: boolean
+  dropRows?: DropSetDraft[]
 }
+
+type DropSetDraft = { weight: string; repetitions: string; restDuration: string }
 
 function getExerciseExecutionStorageKey(exerciseId: string) {
   return `mlf:exercise-execution:${exerciseId}`
@@ -917,6 +902,7 @@ function getExerciseParametersDraftStorageKey(exerciseId: string) {
 function getSavedExerciseExecution(exerciseId: string): ExerciseExecutionState {
   const fallback: ExerciseExecutionState = {
     started: false,
+    setInProgress: false,
     remainingSets: 0,
     restEndsAt: null,
     completed: false,
@@ -938,6 +924,8 @@ function getSavedExerciseExecution(exerciseId: string): ExerciseExecutionState {
 
     return {
       started: state.started,
+      setInProgress: typeof state.setInProgress === 'boolean' ? state.setInProgress
+        : state.started && remainingSets > 0 && state.restEndsAt === null && !state.completed,
       remainingSets,
       restEndsAt: state.restEndsAt,
       completed: state.completed,
@@ -968,6 +956,10 @@ function getSavedExerciseParametersDraft(exerciseId: string): ExerciseParameters
       repetitions: draft.repetitions,
       sets: draft.sets,
       restDuration: draft.restDuration,
+      dropSetEnabled: draft.dropSetEnabled === true,
+      dropRows: Array.isArray(draft.dropRows) ? draft.dropRows.slice(0, MAX_EXERCISE_SETS - 1).filter(
+        (row) => row && typeof row.weight === 'string' && typeof row.repetitions === 'string' && typeof row.restDuration === 'string',
+      ) : [],
     }
   } catch {
     window.sessionStorage.removeItem(getExerciseParametersDraftStorageKey(exerciseId))
@@ -982,6 +974,16 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, onSave
   const [repetitions, setRepetitions] = useState(parametersDraft?.repetitions ?? exercise.repetitions?.toString() ?? '')
   const [sets, setSets] = useState(parametersDraft?.sets ?? exercise.sets?.toString() ?? '')
   const [restDuration, setRestDuration] = useState(parametersDraft?.restDuration ?? formatRestDuration(exercise.rest_duration))
+  const [dropSetEnabled, setDropSetEnabled] = useState(parametersDraft?.dropSetEnabled ?? exercise.drop_set_enabled === true)
+  const savedDropRows = () => (exercise.drop_set_parameters ?? []).slice(1).map(row => ({
+    weight: row.weight_kg?.toString() ?? '', repetitions: String(row.repetitions), restDuration: row.rest_duration,
+  }))
+  const [dropRows, setDropRows] = useState<DropSetDraft[]>(parametersDraft?.dropRows ?? savedDropRows)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const actionInFlight = useRef(false)
+  const extraSetCount = Math.max(0, Math.min(MAX_EXERCISE_SETS, Number(sets) || 0) - 1)
+  const visibleDropRows = Array.from({ length: extraSetCount }, (_, index) =>
+    dropRows[index] ?? { weight, repetitions, restDuration })
   const [saving, setSaving] = useState(false)
   const [execution, setExecution] = useState(() => {
     const savedExecution = getSavedExerciseExecution(exercise.id)
@@ -990,7 +992,10 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, onSave
       : savedExecution
   })
   const [currentTime, setCurrentTime] = useState(0)
-  const onSaveRef = useRef(onSave)
+  const currentSet = getExerciseSet(exercise, execution.remainingSets)
+  const activeDropSet = showExecutionControls && execution.started && !execution.completed ? currentSet : null
+  const nextDropSet = activeDropSet && execution.setInProgress
+    ? getExerciseSet(exercise, execution.remainingSets - 1) : null
   const restSeconds = execution.restEndsAt === null
     ? null
     : currentTime === 0 ? 0 : Math.max(0, Math.ceil((execution.restEndsAt - currentTime) / 1000))
@@ -1007,12 +1012,8 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, onSave
       return
     }
 
-    window.sessionStorage.setItem(storageKey, JSON.stringify({ weight, repetitions, sets, restDuration }))
-  }, [editing, exercise.id, exercise.parameters_locked, repetitions, restDuration, sets, weight])
-
-  useEffect(() => {
-    onSaveRef.current = onSave
-  }, [onSave])
+    window.sessionStorage.setItem(storageKey, JSON.stringify({ weight, repetitions, sets, restDuration, dropSetEnabled, dropRows }))
+  }, [editing, exercise.id, exercise.parameters_locked, repetitions, restDuration, sets, weight, dropSetEnabled, dropRows])
 
   useEffect(() => {
     if (execution.restEndsAt === null) return
@@ -1053,7 +1054,8 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, onSave
 
     const valid = allowDecimal ? /^\d+(?:\.\d)?$/ : /^\d+$/
     const number = Number(value)
-    if (!valid.test(value) || !Number.isFinite(number) || number <= 0) {
+    if (!valid.test(value) || !Number.isFinite(number)
+      || (allowDecimal ? number < 0 || number > 999999.9 : number <= 0 || number > 2147483647)) {
       alert(allowDecimal ? 'Введите вес числом с точностью до десятых' : 'Введите целое число больше нуля')
       return undefined
     }
@@ -1067,64 +1069,67 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, onSave
     setRepetitions(exercise.repetitions?.toString() ?? '')
     setSets(exercise.sets?.toString() ?? '')
     setRestDuration(formatRestDuration(exercise.rest_duration))
+    setDropSetEnabled(exercise.drop_set_enabled === true)
+    setDropRows(savedDropRows())
+    setSaveError(null)
     setEditing(true)
   }
 
-  const completeSet = (restEndsAt: number | null) => {
-    setExecution((current) => {
-      const remainingSets = Math.max(current.remainingSets - 1, 0)
-      const completed = remainingSets === 0
-      if (completed) {
-        playSound('/sounds/exercise-completed.mp3')
-        void onSave({ completed: true })
-      }
-      return {
-        ...current,
-        remainingSets,
-        restEndsAt: completed ? null : restEndsAt,
-        completed,
-      }
-    })
-  }
-
   const handleStartExercise = async () => {
+    if (actionInFlight.current || execution.started || exercise.parameters_locked || editing) return
     const totalSets = exercise.sets ?? 0
     if (totalSets <= 0) {
       alert('Сначала укажите количество подходов и сохраните упражнение')
       return
     }
 
+    actionInFlight.current = true
     setSaving(true)
+    setSaveError(null)
     try {
       await onSave({ parameters_locked: true })
       setExecution({
         started: true,
+        setInProgress: !exercise.drop_set_enabled,
         remainingSets: totalSets,
         restEndsAt: null,
         completed: false,
       })
     } catch (error) {
-      console.error('Error locking workout exercise parameters:', error)
-      alert('Не удалось начать упражнение')
+      setSaveError(error instanceof Error ? error.message : 'Не удалось начать упражнение')
     } finally {
+      actionInFlight.current = false
       setSaving(false)
     }
   }
 
-  const handleSetButtonClick = () => {
-    const totalRestSeconds = parseRestDuration(exercise.rest_duration)
-    if (exercise.rest_timer_enabled && totalRestSeconds > 0) {
-      const restEndsAt = Date.now() + totalRestSeconds * 1000
-      setCurrentTime(Date.now())
-      completeSet(restEndsAt)
+  const handleSetButtonClick = async () => {
+    if (actionInFlight.current || !execution.started || execution.completed || execution.restEndsAt !== null) return
+    if (!execution.setInProgress) {
+      setExecution((current) => ({ ...current, setInProgress: true }))
       return
     }
-
-    completeSet(null)
+    actionInFlight.current = true
+    setSaveError(null)
+    const { remainingSets, completed, restEndsAt, now } = finishExerciseSet(exercise, execution.remainingSets)
+    try {
+      if (completed) {
+        setSaving(true)
+        await onSave({ completed: true })
+        playSound('/sounds/exercise-completed.mp3')
+      }
+      setCurrentTime(now)
+      setExecution({ ...execution, setInProgress: !completed && !exercise.drop_set_enabled, remainingSets, restEndsAt, completed })
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Не удалось завершить упражнение')
+    } finally {
+      actionInFlight.current = false
+      setSaving(false)
+    }
   }
 
   const handleSave = async () => {
-    if (exercise.parameters_locked) return
+    if (exercise.parameters_locked || actionInFlight.current) return
     const weightValue = exercise.exercise_type === 'Свободные веса / в блоке'
       ? parseNumber(weight, true)
       : null
@@ -1133,27 +1138,65 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, onSave
     const restValue = restDuration.trim()
 
     if (weightValue === undefined || repetitionsValue === undefined || setsValue === undefined) return
-    if (exercise.rest_timer_enabled && !/^\d{2}:[0-5]\d$/.test(restValue)) {
+    if (setsValue !== null && (setsValue < 1 || setsValue > MAX_EXERCISE_SETS)) {
+      setSaveError('Допустимо от 1 до 8 подходов.')
+      return
+    }
+    if ((exercise.rest_timer_enabled || dropSetEnabled) && !/^\d{2}:[0-5]\d$/.test(restValue)) {
       alert('Введите время в формате ММ:СС')
       return
     }
 
-    setSaving(true)
+    setSaveError(null)
     try {
-      await onSave({
+      const dropParameters = dropSetEnabled ? [
+        { weight_kg: weightValue, repetitions: repetitionsValue!, rest_duration: restValue },
+        ...visibleDropRows.map(row => ({
+          weight_kg: exercise.exercise_type === 'Свободные веса / в блоке' ? Number(row.weight.replace(',', '.')) : null,
+          repetitions: Number(row.repetitions), rest_duration: row.restDuration,
+        })),
+      ] : []
+      const patch: ScheduledExercisePatch = {
         weight_kg: weightValue,
         repetitions: repetitionsValue,
         sets: setsValue,
-        rest_duration: exercise.rest_timer_enabled ? restValue || null : null,
-      })
+        rest_duration: exercise.rest_timer_enabled || dropSetEnabled ? restValue || null : null,
+        ...(dropSetEnabled || exercise.drop_set_enabled !== undefined
+          ? { drop_set_enabled: dropSetEnabled, drop_set_parameters: dropParameters } : {}),
+      }
+      if (dropSetEnabled && visibleDropRows.some(row => exercise.exercise_type === 'Свободные веса / в блоке' && !row.weight.trim())) {
+        throw new Error('Укажите вес каждого подхода.')
+      }
+      prepareExercisePatch(exercise, patch)
+      actionInFlight.current = true
+      setSaving(true)
+      await onSave(patch)
       setEditing(false)
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Не удалось сохранить параметры упражнения')
     } finally {
+      actionInFlight.current = false
       setSaving(false)
     }
   }
 
   return (
     <div className="workout-exercise-form">
+      {(editing || exercise.drop_set_enabled) && (
+        <label className="toggle drop-set-toggle">
+          <input
+            type="checkbox"
+            checked={editing ? dropSetEnabled : exercise.drop_set_enabled === true}
+            disabled={!editing || saving || exercise.parameters_locked}
+            onChange={(event) => {
+              setDropSetEnabled(event.target.checked)
+              setSaveError(null)
+            }}
+          />
+          <span>Дроп сет</span>
+        </label>
+      )}
+      {editing && dropSetEnabled && <p className="drop-set-heading">Подход 1</p>}
       <div className="workout-exercise-fields">
         {exercise.exercise_type === 'Свободные веса / в блоке' && (
           <label>
@@ -1161,45 +1204,56 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, onSave
               Вес снаряда
               {exercise.double_volume && <DoubleVolumeIcon />}
             </span>
+            <span className="workout-input-with-next">
             <input
               type="text"
               inputMode="decimal"
-              value={weight}
+              value={editing ? weight : (activeDropSet?.weight_kg ?? exercise.weight_kg)?.toString() ?? ''}
               onChange={(event) => setWeight(event.currentTarget.value.replace(/[^\d,.]/g, ''))}
               placeholder="0,0"
               disabled={!editing || saving || exercise.parameters_locked}
             />
+            {nextDropSet?.weight_kg !== null && nextDropSet && (
+              <span className="drop-set-next-value">({formatWeight(nextDropSet.weight_kg!)} кг)</span>
+            )}
+            </span>
           </label>
         )}
         <label>
           Повторения
+          <span className="workout-input-with-next">
           <input
             type="text"
             inputMode="numeric"
-            value={repetitions}
+            value={editing ? repetitions : (activeDropSet?.repetitions ?? exercise.repetitions)?.toString() ?? ''}
             onChange={(event) => setRepetitions(event.currentTarget.value.replace(/\D/g, ''))}
             placeholder="0"
             disabled={!editing || saving || exercise.parameters_locked}
           />
+          {nextDropSet && <span className="drop-set-next-value">({nextDropSet.repetitions})</span>}
+          </span>
         </label>
         <label>
           Подходы
           <input
             type="text"
             inputMode="numeric"
-            value={sets}
+            value={editing ? sets : exercise.sets?.toString() ?? ''}
+            aria-label="Подходы"
+            maxLength={1}
             onChange={(event) => setSets(event.currentTarget.value.replace(/\D/g, ''))}
             placeholder="0"
             disabled={!editing || saving || exercise.parameters_locked}
           />
         </label>
-        {exercise.rest_timer_enabled && (
+        {(exercise.rest_timer_enabled || (editing ? dropSetEnabled : exercise.drop_set_enabled)) && (
           <label>
             Время между подходами
+            <span className="workout-input-with-next">
             <input
               type="text"
               inputMode="numeric"
-              value={restDuration}
+              value={editing ? restDuration : formatRestDuration(activeDropSet?.rest_duration ?? exercise.rest_duration)}
               onKeyDown={(event) => {
                 if (!editing || saving || exercise.parameters_locked) return
                 const input = event.currentTarget
@@ -1234,9 +1288,46 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, onSave
               maxLength={5}
               disabled={!editing || saving || exercise.parameters_locked}
             />
+            {nextDropSet && <span className="drop-set-next-value">({nextDropSet.rest_duration})</span>}
+            </span>
           </label>
         )}
       </div>
+      {editing && dropSetEnabled && (
+        <div className="drop-set-rows">
+          {visibleDropRows.map((row, index) => {
+            const change = (field: keyof DropSetDraft, value: string) => {
+              setDropRows(visibleDropRows.map((item, rowIndex) => rowIndex === index ? { ...item, [field]: value } : item))
+              setSaveError(null)
+            }
+            return (
+              <fieldset key={index} className="drop-set-row" disabled={saving || exercise.parameters_locked}>
+                <legend>Подход {index + 2}</legend>
+                <div className="workout-exercise-fields">
+                  {exercise.exercise_type === 'Свободные веса / в блоке' && (
+                    <label>
+                      Вес снаряда, кг
+                      <input type="text" inputMode="decimal" value={row.weight}
+                        onChange={(event) => change('weight', event.target.value.replace(/[^\d,.]/g, ''))} />
+                    </label>
+                  )}
+                  <label>
+                    Повторения
+                    <input type="text" inputMode="numeric" value={row.repetitions}
+                      onChange={(event) => change('repetitions', event.target.value.replace(/\D/g, ''))} />
+                  </label>
+                  <label>
+                    Отдых после подхода
+                    <input type="text" inputMode="text" value={row.restDuration} placeholder="ММ:СС" maxLength={5}
+                      onChange={(event) => change('restDuration', event.target.value.replace(/[^\d:]/g, ''))} />
+                  </label>
+                </div>
+              </fieldset>
+            )
+          })}
+        </div>
+      )}
+      {saveError && <p className="banner error" role="alert">{saveError}</p>}
       <div className="workout-exercise-actions">
         {editing ? (
           <button type="button" className="primary compact" onClick={() => void handleSave()} disabled={saving || exercise.parameters_locked}>
@@ -1254,7 +1345,7 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, onSave
             type="button"
             className={execution.completed ? 'primary compact exercise-completed' : 'primary compact'}
             onClick={() => void handleStartExercise()}
-            disabled={execution.started || exercise.parameters_locked || saving}
+            disabled={execution.started || exercise.parameters_locked || saving || editing}
           >
             {execution.completed ? 'Упражнение выполнено' : exercise.parameters_locked ? 'Упражнение начато' : 'Начать упражнение'}
           </button>
@@ -1265,13 +1356,22 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, onSave
           )}
           {execution.started && !execution.completed && (
             <div className="exercise-set-status">
+              {currentSet && (
+                <div className="drop-set-current" aria-live="polite">
+                  <strong>Подход {(exercise.sets ?? 0) - execution.remainingSets + 1} из {exercise.sets}</strong>
+                  <span>
+                    {currentSet.weight_kg !== null && `Вес снаряда ${formatWeight(currentSet.weight_kg)} кг · `}
+                    Повторения {currentSet.repetitions}
+                  </span>
+                </div>
+              )}
               <button
                 type="button"
-                className="danger compact"
+                className={execution.setInProgress ? 'danger compact' : 'primary compact'}
                 onClick={handleSetButtonClick}
-                disabled={restSeconds !== null || execution.completed}
+                disabled={restSeconds !== null || execution.completed || saving}
               >
-                Закончить подход
+                {execution.setInProgress ? 'Закончить подход' : 'Начать подход'}
               </button>
               <p className="remaining-sets">
                 Осталось подходов: <strong>{execution.remainingSets}</strong>
@@ -1296,12 +1396,6 @@ function formatRestDuration(value: string | null) {
   return `${normalizedMinutes}:${normalizedSeconds}`
 }
 
-function parseRestDuration(value: string | null) {
-  const [minutes = '0', seconds = '0'] = (value ?? '').split(':')
-  const totalSeconds = Number(minutes) * 60 + Number(seconds)
-  return Number.isFinite(totalSeconds) && totalSeconds > 0 ? totalSeconds : 0
-}
-
 function formatCountdown(totalSeconds: number) {
   const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, '0')
   const seconds = (totalSeconds % 60).toString().padStart(2, '0')
@@ -1309,10 +1403,7 @@ function formatCountdown(totalSeconds: number) {
 }
 
 function getWorkedWeight(exercise: ScheduledExercise) {
-  if (exercise.exercise_type !== 'Свободные веса / в блоке') return null
-  if (exercise.weight_kg === null || exercise.repetitions === null || exercise.sets === null) return null
-  const multiplier = exercise.double_volume ? 2 : 1
-  return exercise.weight_kg * exercise.repetitions * exercise.sets * multiplier
+  return getExerciseWorkedWeight(exercise)
 }
 
 type DoubleVolumeToggleProps = {

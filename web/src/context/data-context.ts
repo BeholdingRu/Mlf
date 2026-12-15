@@ -31,6 +31,7 @@ import type {
 import type { FontScale, InterfaceStyleId, ShabbatThemeId, ThemeId } from '../lib/theme'
 import type { ProductCategory } from '../lib/product-categories'
 import type { TaskSeparatorStyle } from '../lib/task-separator-styles'
+import type { ScheduledExercisePatch } from '../lib/types'
 
 export type DataContextValue = ReturnType<typeof useExternalMealPlans> & {
   profile: Profile | null
@@ -152,10 +153,10 @@ export type DataContextValue = ReturnType<typeof useExternalMealPlans> & {
   updateSavedExercise: (id: string, name: string, exerciseType: ExerciseType, restTimerEnabled: boolean, doubleVolume: boolean) => Promise<void>
   deleteSavedExercise: (id: string) => Promise<void>
   scheduleExercise: (plannedOn: string, exercise: SavedExercise) => Promise<void>
-  copyScheduledWorkout: (sourceDate: string, targetDate: string, parameters?: Partial<Record<string, Pick<ScheduledExercise, 'weight_kg' | 'repetitions' | 'sets' | 'rest_duration' | 'rest_timer_enabled' | 'double_volume'>>>) => Promise<void>
+  copyScheduledWorkout: (sourceDate: string, targetDate: string, parameters?: Partial<Record<string, ScheduledExercisePatch>>) => Promise<void>
   deleteScheduledExercise: (id: string) => Promise<void>
   moveScheduledExercise: (id: string, direction: 'up' | 'down') => Promise<void>
-  updateScheduledExercise: (id: string, patch: { weight_kg?: number | null; repetitions?: number | null; sets?: number | null; rest_duration?: string | null; parameters_locked?: boolean; completed?: boolean }) => Promise<void>
+  updateScheduledExercise: (id: string, patch: ScheduledExercisePatch) => Promise<void>
 }
 
 export const DataContext = createContext<DataContextValue | null>(null)

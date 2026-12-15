@@ -176,14 +176,27 @@ export function ExerciseStatistics({ exercises, from, to, periodLabel, onClose }
 
 function averageNumericField(exercises: ScheduledExercise[], field: NumericField) {
   const values = exercises
-    .map((exercise) => exercise[field])
+    .map((exercise) => {
+      if (field !== 'sets' && exercise.drop_set_enabled && exercise.drop_set_parameters?.length) {
+        const sets = exercise.drop_set_parameters
+        if (sets.some(row => row[field] === null)) return null
+        return sets.reduce((sum, row) => sum + row[field]!, 0) / sets.length
+      }
+      return exercise[field]
+    })
     .filter((value): value is number => value !== null && Number.isFinite(value))
   return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null
 }
 
 function averageRestDuration(exercises: ScheduledExercise[]) {
   const values = exercises
-    .map((exercise) => parseDuration(exercise.rest_duration))
+    .map((exercise) => {
+      if (exercise.drop_set_enabled && exercise.drop_set_parameters?.length) {
+        const rests = exercise.drop_set_parameters.slice(0, -1).map(row => parseDuration(row.rest_duration) ?? 0)
+        return rests.length ? rests.reduce((sum, value) => sum + value, 0) / rests.length : null
+      }
+      return parseDuration(exercise.rest_duration)
+    })
     .filter((value): value is number => value !== null)
   return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null
 }

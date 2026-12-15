@@ -38,6 +38,7 @@ import type {
 } from '../lib/types'
 import { DEFAULT_PRODUCT_CATEGORY } from '../lib/product-categories'
 import { isNutritionTask } from '../lib/nutrition-task'
+import { copyDropSets, prepareExercisePatch } from '../lib/drop-sets'
 import { getCalorieAdaptation } from '../lib/calorie-adaptation'
 import { isBibleReadingTask } from '../lib/bible-books'
 import {
@@ -3258,7 +3259,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
           repetitions: exercise.repetitions,
           sets: exercise.sets,
           rest_duration: exercise.rest_duration,
-          ...parameters[exercise.id],
+          ...(exercise.drop_set_enabled !== undefined ? {
+            drop_set_enabled: exercise.drop_set_enabled,
+            drop_set_parameters: exercise.drop_set_parameters ?? [],
+          } : {}),
+          ...prepareExercisePatch(exercise, copyDropSets(exercise, parameters[exercise.id] ?? {})),
           parameters_locked: false,
           completed: false,
         }))
@@ -3319,13 +3324,22 @@ export function DataProvider({ children }: { children: ReactNode }) {
         )))
       },
       async updateScheduledExercise(id, patch) {
+        const exercise = scheduledExercises.find((item) => item.id === id)
+        if (!exercise) throw new Error('Упражнение не найдено. Обновите страницу.')
+        prepareExercisePatch(exercise, patch)
         const { data, error: updError } = await requireSupabase()
           .from('scheduled_exercises')
           .update(patch)
           .eq('id', id)
           .select('*')
           .single()
-        if (updError) throw updError
+        if (updError) {
+          if (['PGRST204', '42703'].includes(updError.code)
+            && /drop_set_(enabled|parameters)/.test(updError.message)) {
+            throw new Error('Для сохранения дроп-сета требуется обновление базы данных.')
+          }
+          throw updError
+        }
         setScheduledExercises((prev) =>
           prev.map((exercise) => (exercise.id === id ? (data as ScheduledExercise) : exercise)),
         )

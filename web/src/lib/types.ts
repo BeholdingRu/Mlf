@@ -284,6 +284,8 @@ export type SavedExercise = {
 }
 
 export type ScheduledExercise = {
+  drop_set_enabled?: boolean
+  drop_set_parameters?: DropSetParameters[]
   id: string
   user_id: string
   planned_on: string
@@ -300,3 +302,14 @@ export type ScheduledExercise = {
   parameters_locked: boolean
   completed: boolean
 }
+
+export type DropSetParameters = {
+  weight_kg: number | null
+  repetitions: number
+  rest_duration: string
+}
+
+export type ScheduledExercisePatch = Partial<Pick<ScheduledExercise,
+  'weight_kg' | 'repetitions' | 'sets' | 'rest_duration' | 'parameters_locked' | 'completed'
+  | 'drop_set_enabled' | 'drop_set_parameters'
+>>

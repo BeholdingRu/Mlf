@@ -4325,6 +4325,76 @@ nav {
   gap: 10px;
 }
 
+.workout-exercise-form .drop-set-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 8px;
+}
+
+.workout-exercise-form .drop-set-toggle input {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--moss);
+}
+
+.drop-set-heading {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.drop-set-rows {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.drop-set-row {
+  min-width: 0;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+}
+
+.drop-set-row legend {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.drop-set-current {
+  display: grid;
+  flex-basis: 100%;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.workout-input-with-next {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+}
+
+.workout-input-with-next input {
+  flex: 1 1 0;
+}
+
+.workout-input-with-next .drop-set-next-value {
+  flex: 0 0 auto;
+  color: #d64545;
+  font-weight: 700;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .workout-exercise-actions {
   display: flex;
   justify-content: flex-end;
