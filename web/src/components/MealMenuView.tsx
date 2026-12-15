@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import type { Feature, SheetData } from 'write-excel-file/browser'
 import { useData } from '../hooks/useData'
+import { useNutritionCalendarStatus } from '../hooks/useNutritionCalendarStatus'
 import {
   DEFAULT_PRODUCT_CATEGORY,
   PRODUCT_CATEGORIES,
@@ -1970,6 +1971,10 @@ export function MealPlannerView() {
     const today = parseISODate(profileToday)
     return new Date(today.getFullYear(), today.getMonth(), 1)
   })
+  const { datesWithMissedTasks, datesWithModerateCalorieOverrun, excludedNutritionDates } = useNutritionCalendarStatus(
+    localISODate(new Date(visiblePlanMonth.getFullYear(), visiblePlanMonth.getMonth(), 1)),
+    localISODate(new Date(visiblePlanMonth.getFullYear(), visiblePlanMonth.getMonth() + 1, 0)),
+  )
   const [selectedPlanGroupKeys, setSelectedPlanGroupKeys] = useState<string[]>([])
   const [selectedPlanProductWeights, setSelectedPlanProductWeights] = useState<Record<string, string>>({})
   const [planPickerOpen, setPlanPickerOpen] = useState(false)
@@ -2990,8 +2995,15 @@ export function MealPlannerView() {
                 && date >= shoppingFrom
                 && date <= shoppingTo
               const isToday = profileToday === date
+              const isExcluded = excludedNutritionDates.has(date)
+              const moderateOverrun = !isExcluded && datesWithModerateCalorieOverrun.has(date)
+              const failed = isExcluded || (datesWithMissedTasks.has(date) && !moderateOverrun)
+              const statusLabel = isExcluded ? 'питание обнулено'
+                : moderateOverrun ? 'нейтральное превышение нормы питания'
+                  : failed ? 'питание не выполнено' : ''
               const classes = [
                 'calendar-day',
+                failed ? 'has-missed-task' : moderateOverrun ? 'has-moderate-calorie-overrun' : '',
                 plannedDates.has(date) ? 'has-meal-plan' : '',
                 selectedPlanDate === date ? 'selected' : '',
                 isToday ? 'today' : '',
@@ -3004,6 +3016,8 @@ export function MealPlannerView() {
                   key={date}
                   type="button"
                   className={classes}
+                  aria-label={`${day}${statusLabel ? `, ${statusLabel}` : ''}`}
+                  title={statusLabel || undefined}
                   onClick={() => {
                     setSelectedPlanDate(date)
                     setEditingPlanId(null)
@@ -3014,7 +3028,7 @@ export function MealPlannerView() {
                   }}
                 >
                   <span className="calendar-day-number">{day}</span>
-                  {isToday && <span className="calendar-today-hatch" aria-hidden="true" />}
+                  {isToday && !failed && <span className="calendar-today-hatch" aria-hidden="true" />}
                 </button>
               )
             })}

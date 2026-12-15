@@ -11,11 +11,10 @@ import {
 } from '../lib/admin-test-time'
 import { isoDateInTimeZone, localISODate, parseISODate } from '../lib/dates'
 import { getCalorieAdaptation } from '../lib/calorie-adaptation'
-import { isNutritionTask } from '../lib/nutrition-task'
+import { useNutritionCalendarStatus } from '../hooks/useNutritionCalendarStatus'
 import { getCountedNutritionByDate, getDiaryNutritionPeriod } from '../lib/diary-nutrition'
 import { DiaryNutritionReset } from './DiaryNutritionReset'
 import { getSunsetTime, getTimeZoneOption } from '../lib/sunset'
-import { getRegularTaskProgress } from '../lib/task-progress'
 import { ExerciseStatistics } from './ExerciseStatistics'
 
 const MONTHS = [
@@ -87,8 +86,6 @@ const DEFAULT_MACRO_CALCULATOR_SETTINGS: MacroCalculatorSettings = {
 export function DiaryView() {
   const {
     adminMode,
-    tasks,
-    completions,
     foodHistoryLogs,
     excludedNutritionDates,
     weightLogs,
@@ -111,14 +108,6 @@ export function DiaryView() {
   const datesWithRecords = useMemo(
     () => new Set([...foodHistoryLogs, ...weightLogs].map((record) => record.logged_on)),
     [foodHistoryLogs, weightLogs],
-  )
-  const datesWithMissedTasks = useMemo(
-    () => new Set(
-      tasks
-        .filter(isNutritionTask)
-        .flatMap((task) => getRegularTaskProgress(task, completions, actualToday, profile?.time_zone, excludedNutritionDates).missedDates),
-    ),
-    [actualToday, completions, excludedNutritionDates, profile?.time_zone, tasks],
   )
   const datesWithTraining = useMemo(
     () => new Set(scheduledExercises.map((exercise) => exercise.planned_on)),
@@ -197,9 +186,6 @@ export function DiaryView() {
   const [adminCalorieNormLoading, setAdminCalorieNormLoading] = useState(false)
   const [adminCalorieNormSaving, setAdminCalorieNormSaving] = useState(false)
   const [adminCalorieNormError, setAdminCalorieNormError] = useState<string | null>(null)
-  const [datesWithModerateCalorieOverrun, setDatesWithModerateCalorieOverrun] = useState<Set<string>>(
-    () => new Set(),
-  )
 
   useEffect(() => {
     if (!showMonthSummary && !showNutritionPeriodDetails) return
@@ -447,61 +433,9 @@ export function DiaryView() {
   const monthDays = Array.from({ length: daysInMonth }, (_, index) => index + 1)
   const statisticsMonthStart = localISODate(new Date(activeMonth.getFullYear(), activeMonth.getMonth(), 1))
   const statisticsMonthEnd = localISODate(new Date(activeMonth.getFullYear(), activeMonth.getMonth(), daysInMonth))
-  useEffect(() => {
-    let cancelled = false
-    const missedDates = [...datesWithMissedTasks].filter((date) => (
-      date >= statisticsMonthStart
-      && date <= statisticsMonthEnd
-      && date < actualToday
-      && !excludedNutritionDates.has(date)
-    ))
-
-    if (missedDates.length === 0) {
-      const clearDatesTimer = window.setTimeout(() => {
-        if (!cancelled) setDatesWithModerateCalorieOverrun(new Set())
-      }, 0)
-      return () => {
-        cancelled = true
-        window.clearTimeout(clearDatesTimer)
-      }
-    }
-
-    const loadModerateOverruns = async () => {
-      const results = await Promise.all(missedDates.map(async (date) => {
-        try {
-          const calorieNorm = await getCalorieNormOnDate(date)
-          const totalCalories = countedNutrition.get(date)?.calories ?? 0
-          return calorieNorm !== null
-            && calorieNorm > 0
-            && totalCalories > calorieNorm
-            && totalCalories <= calorieNorm * 1.5
-            ? date
-            : null
-        } catch {
-          return null
-        }
-      }))
-
-      if (!cancelled) {
-        setDatesWithModerateCalorieOverrun(new Set(
-          results.filter((date): date is string => date !== null),
-        ))
-      }
-    }
-
-    void loadModerateOverruns()
-    return () => {
-      cancelled = true
-    }
-  }, [
-    actualToday,
-    datesWithMissedTasks,
-    countedNutrition,
-    excludedNutritionDates,
-    getCalorieNormOnDate,
-    statisticsMonthEnd,
-    statisticsMonthStart,
-  ])
+  const { datesWithMissedTasks, datesWithModerateCalorieOverrun } = useNutritionCalendarStatus(
+    statisticsMonthStart, statisticsMonthEnd,
+  )
   const monthSummary = (() => {
     const monthNutrition = [...countedNutrition].filter(
       ([date]) => date >= statisticsMonthStart && date <= statisticsMonthEnd,
