@@ -12,6 +12,8 @@ import {
 import { isoDateInTimeZone, localISODate, parseISODate } from '../lib/dates'
 import { getCalorieAdaptation } from '../lib/calorie-adaptation'
 import { isNutritionTask } from '../lib/nutrition-task'
+import { getCountedNutritionByDate, getDiaryNutritionPeriod } from '../lib/diary-nutrition'
+import { DiaryNutritionReset } from './DiaryNutritionReset'
 import { getSunsetTime, getTimeZoneOption } from '../lib/sunset'
 import { getRegularTaskProgress } from '../lib/task-progress'
 import { ExerciseStatistics } from './ExerciseStatistics'
@@ -88,6 +90,7 @@ export function DiaryView() {
     tasks,
     completions,
     foodHistoryLogs,
+    excludedNutritionDates,
     weightLogs,
     scheduledExercises,
     savedProducts,
@@ -113,9 +116,9 @@ export function DiaryView() {
     () => new Set(
       tasks
         .filter(isNutritionTask)
-        .flatMap((task) => getRegularTaskProgress(task, completions, actualToday, profile?.time_zone).missedDates),
+        .flatMap((task) => getRegularTaskProgress(task, completions, actualToday, profile?.time_zone, excludedNutritionDates).missedDates),
     ),
-    [actualToday, completions, profile?.time_zone, tasks],
+    [actualToday, completions, excludedNutritionDates, profile?.time_zone, tasks],
   )
   const datesWithTraining = useMemo(
     () => new Set(scheduledExercises.map((exercise) => exercise.planned_on)),
@@ -382,56 +385,16 @@ export function DiaryView() {
     },
     { proteins: 0, fats: 0, carbohydrates: 0 },
   )
-  const nutritionPeriodStatistics = useMemo(() => {
-    if (!nutritionPeriodFrom || !nutritionPeriodTo || nutritionPeriodFrom > nutritionPeriodTo) return null
-
-    const totalsByDate = new Map<string, {
-      calories: number
-      proteins: number
-      fats: number
-      carbohydrates: number
-    }>()
-
-    foodHistoryLogs.forEach((food) => {
-      if (food.logged_on < nutritionPeriodFrom || food.logged_on > nutritionPeriodTo) return
-
-      const multiplier = food.weight_grams / 100
-      const totals = totalsByDate.get(food.logged_on) ?? {
-        calories: 0,
-        proteins: 0,
-        fats: 0,
-        carbohydrates: 0,
-      }
-      totals.calories += multiplier * food.calories_per_100g
-      totals.proteins += multiplier * food.proteins_per_100g
-      totals.fats += multiplier * food.fats_per_100g
-      totals.carbohydrates += multiplier * food.carbohydrates_per_100g
-      totalsByDate.set(food.logged_on, totals)
-    })
-
-    const trackedDays = totalsByDate.size
-    if (trackedDays === 0) {
-      return { trackedDays, calories: 0, proteins: 0, fats: 0, carbohydrates: 0 }
-    }
-
-    const periodTotals = [...totalsByDate.values()].reduce(
-      (totals, day) => ({
-        calories: totals.calories + day.calories,
-        proteins: totals.proteins + day.proteins,
-        fats: totals.fats + day.fats,
-        carbohydrates: totals.carbohydrates + day.carbohydrates,
-      }),
-      { calories: 0, proteins: 0, fats: 0, carbohydrates: 0 },
-    )
-
-    return {
-      trackedDays,
-      calories: periodTotals.calories / trackedDays,
-      proteins: periodTotals.proteins / trackedDays,
-      fats: periodTotals.fats / trackedDays,
-      carbohydrates: periodTotals.carbohydrates / trackedDays,
-    }
-  }, [foodHistoryLogs, nutritionPeriodFrom, nutritionPeriodTo])
+  const countedNutrition = useMemo(
+    () => getCountedNutritionByDate(foodHistoryLogs, excludedNutritionDates),
+    [foodHistoryLogs, excludedNutritionDates],
+  )
+  const nutritionPeriod = useMemo(
+    () => getDiaryNutritionPeriod(countedNutrition, weightLogs, nutritionPeriodFrom, nutritionPeriodTo),
+    [countedNutrition, weightLogs, nutritionPeriodFrom, nutritionPeriodTo],
+  )
+  const nutritionPeriodStatistics = nutritionPeriod?.averages
+  const nutritionPeriodDetails = nutritionPeriod?.details ?? []
   const weightPeriodStatistics = useMemo(() => {
     if (!nutritionPeriodFrom || !nutritionPeriodTo || nutritionPeriodFrom > nutritionPeriodTo) return null
 
@@ -470,82 +433,13 @@ export function DiaryView() {
         statisticsTargets.weight7Days,
       )
     : undefined
-  const nutritionPeriodDetails = useMemo(() => {
-    if (!nutritionPeriodFrom || !nutritionPeriodTo || nutritionPeriodFrom > nutritionPeriodTo) return []
-
-    const rowsByDate = new Map<string, {
-      date: string
-      weight: number | null
-      hasNutrition: boolean
-      calories: number
-      proteins: number
-      fats: number
-      carbohydrates: number
-    }>()
-    const getRow = (date: string) => {
-      const existing = rowsByDate.get(date)
-      if (existing) return existing
-      const row = {
-        date,
-        weight: null,
-        hasNutrition: false,
-        calories: 0,
-        proteins: 0,
-        fats: 0,
-        carbohydrates: 0,
-      }
-      rowsByDate.set(date, row)
-      return row
-    }
-
-    foodHistoryLogs.forEach((food) => {
-      if (food.logged_on < nutritionPeriodFrom || food.logged_on > nutritionPeriodTo) return
-      const row = getRow(food.logged_on)
-      const multiplier = food.weight_grams / 100
-      row.hasNutrition = true
-      row.calories += multiplier * food.calories_per_100g
-      row.proteins += multiplier * food.proteins_per_100g
-      row.fats += multiplier * food.fats_per_100g
-      row.carbohydrates += multiplier * food.carbohydrates_per_100g
-    })
-    weightLogs.forEach((weight) => {
-      if (weight.logged_on < nutritionPeriodFrom || weight.logged_on > nutritionPeriodTo) return
-      getRow(weight.logged_on).weight = weight.value
-    })
-
-    return [...rowsByDate.values()].sort((first, second) => first.date.localeCompare(second.date))
-  }, [foodHistoryLogs, nutritionPeriodFrom, nutritionPeriodTo, weightLogs])
-  const nutritionPeriodDetailAverages = useMemo(() => {
-    const weightRows = nutritionPeriodDetails.filter((row) => row.weight !== null)
-    const nutritionRows = nutritionPeriodDetails.filter((row) => row.hasNutrition)
-    const nutritionDayCount = nutritionRows.length
-    const weightValues = weightRows.map((row) => row.weight as number)
-    const firstWeight = weightValues[0] ?? null
-    const lastWeight = weightValues[weightValues.length - 1] ?? null
-
-    return {
-      firstWeight,
-      lastWeight,
-      weightDecreased: firstWeight !== null && lastWeight !== null && lastWeight < firstWeight,
-      calories: nutritionDayCount > 0
-        ? nutritionRows.reduce((sum, row) => sum + row.calories, 0) / nutritionDayCount
-        : null,
-      proteins: nutritionDayCount > 0
-        ? nutritionRows.reduce((sum, row) => sum + row.proteins, 0) / nutritionDayCount
-        : null,
-      fats: nutritionDayCount > 0
-        ? nutritionRows.reduce((sum, row) => sum + row.fats, 0) / nutritionDayCount
-        : null,
-      carbohydrates: nutritionDayCount > 0
-        ? nutritionRows.reduce((sum, row) => sum + row.carbohydrates, 0) / nutritionDayCount
-        : null,
-    }
-  }, [nutritionPeriodDetails])
-  const targetWeightAtPeriodEnd = nutritionPeriodDetailAverages.firstWeight !== null
+  const weightRows = nutritionPeriodDetails.filter((row) => row.weight !== null)
+  const firstWeight = weightRows[0]?.weight ?? null
+  const lastWeight = weightRows.at(-1)?.weight ?? null
+  const targetWeightAtPeriodEnd = firstWeight !== null
     && weightPeriodStatistics
     && hasTarget(statisticsTargets.weight7Days)
-    ? nutritionPeriodDetailAverages.firstWeight
-      + (statisticsTargets.weight7Days / 7) * weightPeriodStatistics.elapsedDays
+    ? firstWeight + (statisticsTargets.weight7Days / 7) * weightPeriodStatistics.elapsedDays
     : null
   const firstWeekday = (activeMonth.getDay() + 6) % 7
   const daysInMonth = new Date(activeMonth.getFullYear(), activeMonth.getMonth() + 1, 0).getDate()
@@ -559,6 +453,7 @@ export function DiaryView() {
       date >= statisticsMonthStart
       && date <= statisticsMonthEnd
       && date < actualToday
+      && !excludedNutritionDates.has(date)
     ))
 
     if (missedDates.length === 0) {
@@ -571,19 +466,11 @@ export function DiaryView() {
       }
     }
 
-    const missedDateSet = new Set(missedDates)
-    const caloriesByDate = new Map<string, number>()
-    foodHistoryLogs.forEach((food) => {
-      if (!missedDateSet.has(food.logged_on)) return
-      const calories = (food.weight_grams / 100) * food.calories_per_100g
-      caloriesByDate.set(food.logged_on, (caloriesByDate.get(food.logged_on) ?? 0) + calories)
-    })
-
     const loadModerateOverruns = async () => {
       const results = await Promise.all(missedDates.map(async (date) => {
         try {
           const calorieNorm = await getCalorieNormOnDate(date)
-          const totalCalories = caloriesByDate.get(date) ?? 0
+          const totalCalories = countedNutrition.get(date)?.calories ?? 0
           return calorieNorm !== null
             && calorieNorm > 0
             && totalCalories > calorieNorm
@@ -609,14 +496,15 @@ export function DiaryView() {
   }, [
     actualToday,
     datesWithMissedTasks,
-    foodHistoryLogs,
+    countedNutrition,
+    excludedNutritionDates,
     getCalorieNormOnDate,
     statisticsMonthEnd,
     statisticsMonthStart,
   ])
   const monthSummary = (() => {
-    const monthFoodLogs = foodHistoryLogs.filter(
-      (food) => food.logged_on >= statisticsMonthStart && food.logged_on <= statisticsMonthEnd,
+    const monthNutrition = [...countedNutrition].filter(
+      ([date]) => date >= statisticsMonthStart && date <= statisticsMonthEnd,
     )
     const monthWeightLogs = weightLogs
       .filter((log) => log.logged_on >= statisticsMonthStart && log.logged_on <= statisticsMonthEnd)
@@ -627,10 +515,7 @@ export function DiaryView() {
         && exercise.planned_on <= statisticsMonthEnd,
     )
 
-    const calories = monthFoodLogs.reduce(
-      (sum, food) => sum + (food.weight_grams / 100) * food.calories_per_100g,
-      0,
-    )
+    const calories = monthNutrition.reduce((sum, [, day]) => sum + day.calories, 0)
     const firstWeight = monthWeightLogs[0]
     const lastWeight = monthWeightLogs[monthWeightLogs.length - 1]
     const weightChange = firstWeight && lastWeight && firstWeight.logged_on !== lastWeight.logged_on
@@ -643,7 +528,7 @@ export function DiaryView() {
 
     return {
       calories,
-      foodDays: new Set(monthFoodLogs.map((food) => food.logged_on)).size,
+      foodDays: monthNutrition.length,
       firstWeight,
       lastWeight,
       weightChange,
@@ -1048,14 +933,15 @@ export function DiaryView() {
                     sunsetTimeZone.id,
                   )
                 : null
-              const hasModerateCalorieOverrun = datesWithModerateCalorieOverrun.has(iso)
+              const isExcluded = excludedNutritionDates.has(iso)
+              const hasModerateCalorieOverrun = !isExcluded && datesWithModerateCalorieOverrun.has(iso)
               const isToday = actualToday === iso
               const classes = [
                 'calendar-day',
                 datesWithRecords.has(iso) ? 'has-food' : '',
                 hasModerateCalorieOverrun
                   ? 'has-moderate-calorie-overrun'
-                  : datesWithMissedTasks.has(iso) ? 'has-missed-task' : '',
+                  : isExcluded || datesWithMissedTasks.has(iso) ? 'has-missed-task' : '',
                 datesWithTraining.has(iso) ? 'has-training' : '',
                 activeSelectedDate === iso ? 'selected' : '',
                 isToday ? 'today' : '',
@@ -1073,10 +959,16 @@ export function DiaryView() {
                 .join(' ')
 
               return (
-                <button key={iso} type="button" className={classes} onClick={() => selectDay(day)} aria-label={sunsetTime ? `${day}, заход солнца ${sunsetTime}` : undefined}>
+                <button
+                  key={iso}
+                  type="button"
+                  className={classes}
+                  onClick={() => selectDay(day)}
+                  aria-label={`${day}${sunsetTime ? `, заход солнца ${sunsetTime}` : ''}${isExcluded ? ', питание обнулено' : ''}`}
+                >
                   <span className="calendar-day-number">{day}</span>
                   {sunsetTime && <small className="calendar-sunset">{sunsetTime}</small>}
-                  {isToday && <span className="calendar-today-hatch" aria-hidden="true" />}
+                  {isToday && !isExcluded && <span className="calendar-today-hatch" aria-hidden="true" />}
                 </button>
               )
             })}
@@ -1096,6 +988,12 @@ export function DiaryView() {
               )}
             </p>
           </div>
+          <DiaryNutritionReset
+            key={activeSelectedDate}
+            date={activeSelectedDate}
+            today={actualToday}
+            dateLabel={activeSelectedDate ? formatPeriodDate(activeSelectedDate) : ''}
+          />
         </div>
         <div className="diary-data-sections">
           <section className="diary-data-section" aria-labelledby="diary-products-heading">
@@ -1161,6 +1059,9 @@ export function DiaryView() {
                 )}
               </div>
             </div>
+            {activeSelectedDate && excludedNutritionDates.has(activeSelectedDate) && (
+              <p className="diary-excluded-note" role="status">День засчитан как пропуск. КБЖУ не учтены в статистике.</p>
+            )}
             {adminMode && adminCalorieNormFormOpen && activeSelectedDate && activeSelectedDate < actualToday && (
               <form
                 className="diary-admin-norm-form"
@@ -1623,10 +1524,10 @@ export function DiaryView() {
                   </label>
                 </div>
               )}
-              {!nutritionPeriodStatistics ? (
+              {!nutritionPeriod ? (
                 <p className="diary-nutrition-statistics-empty">Конечная дата должна быть не раньше начальной.</p>
-              ) : nutritionPeriodStatistics.trackedDays === 0 ? (
-                <p className="diary-nutrition-statistics-empty">За выбранный период записей о питании нет.</p>
+              ) : !nutritionPeriodStatistics ? (
+                <p className="diary-nutrition-statistics-empty">За выбранный период нет дней с учтённым питанием.</p>
               ) : (
                 <>
                   <div className="diary-nutrition-statistics-grid">
@@ -1728,7 +1629,7 @@ export function DiaryView() {
                     ))}
                   </div>
                   <p className="diary-nutrition-statistics-days">
-                    Учтено дней с питанием: {nutritionPeriodStatistics.trackedDays}
+                    Учтено дней с питанием: {nutritionPeriod.trackedDays}
                   </p>
                 </>
               )}
@@ -1988,21 +1889,21 @@ export function DiaryView() {
                     <tr className="diary-period-details-average-row">
                       <th scope="row">Среднее</th>
                       <td>{formatPeriodWeightRange(
-                        nutritionPeriodDetailAverages.firstWeight,
-                        nutritionPeriodDetailAverages.lastWeight,
-                        nutritionPeriodDetailAverages.weightDecreased,
+                        firstWeight,
+                        lastWeight,
+                        firstWeight !== null && lastWeight !== null && lastWeight < firstWeight,
                         sevenDayWeightTrendColor,
                         targetWeightAtPeriodEnd,
                       )}</td>
                       <td>{formatAverageCaloriesWithWeightTarget(
-                        nutritionPeriodDetailAverages.calories,
-                        nutritionPeriodDetailAverages.lastWeight,
+                        nutritionPeriodStatistics?.calories ?? null,
+                        lastWeight,
                         targetWeightAtPeriodEnd,
                         weightPeriodStatistics?.selectedDays ?? null,
                       )}</td>
-                      <td>{formatAverageWithTarget(nutritionPeriodDetailAverages.proteins, macroCalculatorTargetValues.proteins, 1, 'г')}</td>
-                      <td>{formatAverageWithTarget(nutritionPeriodDetailAverages.fats, macroCalculatorTargetValues.fats, 1, 'г')}</td>
-                      <td>{formatAverageWithTarget(nutritionPeriodDetailAverages.carbohydrates, macroCalculatorTargetValues.carbohydrates, 1, 'г')}</td>
+                      <td>{formatAverageWithTarget(nutritionPeriodStatistics?.proteins ?? null, macroCalculatorTargetValues.proteins, 1, 'г')}</td>
+                      <td>{formatAverageWithTarget(nutritionPeriodStatistics?.fats ?? null, macroCalculatorTargetValues.fats, 1, 'г')}</td>
+                      <td>{formatAverageWithTarget(nutritionPeriodStatistics?.carbohydrates ?? null, macroCalculatorTargetValues.carbohydrates, 1, 'г')}</td>
                     </tr>
                   </thead>
                   <tbody>
@@ -2010,10 +1911,10 @@ export function DiaryView() {
                       <tr key={row.date}>
                         <th scope="row">{formatPeriodDate(row.date)}</th>
                         <td>{row.weight === null ? '—' : formatWeight(row.weight)}</td>
-                        <td>{row.hasNutrition ? `${Math.round(row.calories).toLocaleString('ru-RU')} ккал` : '—'}</td>
-                        <td>{row.hasNutrition ? `${formatStatisticValue(row.proteins, 1)} г` : '—'}</td>
-                        <td>{row.hasNutrition ? `${formatStatisticValue(row.fats, 1)} г` : '—'}</td>
-                        <td>{row.hasNutrition ? `${formatStatisticValue(row.carbohydrates, 1)} г` : '—'}</td>
+                        <td>{row.nutrition ? `${Math.round(row.nutrition.calories).toLocaleString('ru-RU')} ккал` : '—'}</td>
+                        <td>{row.nutrition ? `${formatStatisticValue(row.nutrition.proteins, 1)} г` : '—'}</td>
+                        <td>{row.nutrition ? `${formatStatisticValue(row.nutrition.fats, 1)} г` : '—'}</td>
+                        <td>{row.nutrition ? `${formatStatisticValue(row.nutrition.carbohydrates, 1)} г` : '—'}</td>
                       </tr>
                     ))}
                   </tbody>

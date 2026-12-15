@@ -40,6 +40,8 @@ export type DataContextValue = ReturnType<typeof useExternalMealPlans> & {
   weightLogs: WeightLog[]
   foodLogs: FoodLog[]
   foodHistoryLogs: FoodLog[]
+  excludedNutritionDates: ReadonlySet<string>
+  setNutritionDayExcluded: (loggedOn: string, excluded: boolean) => Promise<void>
   bibleBookmarks: BibleBookmark[]
   bibleTreeProgress: BibleTreeProgress
   bibleTreeProgressDate: string | null

@@ -47,7 +47,7 @@ import {
 } from '../lib/bible-daily-reading'
 import { useAuth } from '../hooks/useAuth'
 import { useExternalMealPlans } from '../hooks/useExternalMealPlans'
-import { normalizeFoodLog, validateFoodBatch } from '../lib/external-meals'
+import { isCalendarDate, normalizeFoodLog, validateFoodBatch } from '../lib/external-meals'
 import { DataContext, type DataContextValue } from './data-context'
 import { BIBLE_GROWTH_TOTAL_STEPS } from '../lib/bible-growth'
 import {
@@ -271,6 +271,11 @@ type DatabasePageError = {
   message: string
 }
 
+function isNutritionDayExclusionsMissing(error: DatabasePageError | null) {
+  return (error?.code === '42P01' || error?.code === 'PGRST205')
+    && error.message.includes('nutrition_day_exclusions')
+}
+
 type DatabasePage<T> = {
   data: T[] | null
   error: DatabasePageError | null
@@ -301,6 +306,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [weightLogs, setWeightLogs] = useState<WeightLog[]>([])
   const [foodLogs, setFoodLogs] = useState<FoodLog[]>([])
   const [foodHistoryLogs, setFoodHistoryLogs] = useState<FoodLog[]>([])
+  const [excludedNutritionDates, setExcludedNutritionDates] = useState<ReadonlySet<string>>(() => new Set())
+  const exclusionsRevision = useRef(0)
   const [bibleBookmarks, setBibleBookmarks] = useState<BibleBookmark[]>([])
   const [bibleTreeProgress, setBibleTreeProgress] = useState<BibleTreeProgress>(EMPTY_BIBLE_TREE_PROGRESS)
   const [bibleTreeProgressDate, setBibleTreeProgressDate] = useState<string | null>(null)
@@ -397,6 +404,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
     setLoading(true)
     invalidateDatabaseReads(databaseReadKeys.userPrefix(userId))
+    const revisionAtLoad = exclusionsRevision.current
     const client = requireSupabase()
     let responses
     try {
@@ -447,13 +455,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
         loadAllDatabaseRows<BibleBookmark>((from, to) => client
           .from('bible_bookmarks').select('*').eq('user_id', userId)
           .order('created_at', { ascending: false }).order('id').range(from, to)),
+        loadAllDatabaseRows<{ logged_on: string }>((from, to) => client
+          .from('nutrition_day_exclusions').select('logged_on').eq('user_id', userId)
+          .order('logged_on').range(from, to)),
       ]))
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Не удалось загрузить данны кабинета')
       setLoading(false)
       return
     }
-    const [profileRes, tasksRes, completionsRes, weightRes, foodHistoryRes, productsRes, mealsRes, mealFiltersRes, mealPlansRes, exercisesRes, scheduledExercisesRes, pathConfirmationsRes, courseLessonsRes, mindfulnessCategoriesRes, mindfulnessNotesRes, bibleBookmarksRes] = responses
+    const [profileRes, tasksRes, completionsRes, weightRes, foodHistoryRes, productsRes, mealsRes, mealFiltersRes, mealPlansRes, exercisesRes, scheduledExercisesRes, pathConfirmationsRes, courseLessonsRes, mindfulnessCategoriesRes, mindfulnessNotesRes, bibleBookmarksRes, exclusionsRes] = responses
 
     const bookmarksTableMissing = bibleBookmarksRes.error?.code === '42P01'
       || bibleBookmarksRes.error?.code === 'PGRST205'
@@ -467,6 +478,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       completionsRes.error?.message ||
       weightRes.error?.message ||
       foodHistoryRes.error?.message ||
+      (!isNutritionDayExclusionsMissing(exclusionsRes.error) && exclusionsRes.error?.message) ||
       productsRes.error?.message ||
       (!savedMealsTableMissing && mealsRes.error?.message) ||
       (!savedMealFiltersTableMissing && mealFiltersRes.error?.message) ||
@@ -528,6 +540,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
       ),
     })))
     setCompletions((completionsRes.data ?? []) as TaskCompletion[])
+    if (revisionAtLoad === exclusionsRevision.current && !exclusionsRes.error) {
+      setExcludedNutritionDates(new Set((exclusionsRes.data ?? []).map((row) => row.logged_on)))
+    }
     setWeightLogs((weightRes.data ?? []) as WeightLog[])
     const normalizedSavedProducts = ((productsRes.data ?? []) as SavedProduct[]).map((product) => ({
         ...product,
@@ -792,6 +807,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return dailyCaloriesNorm
   }, [profile, user, weightLogs])
 
+  // Keep the normal result up to date even on excluded days. The explicit failure
+  // takes precedence in task progress, so undo restores the latest automatic result.
   const reconcileNutritionTaskDate = useCallback((
     loggedOn: string,
     { allowLegacyNormFallback = false }: { allowLegacyNormFallback?: boolean } = {},
@@ -1124,6 +1141,31 @@ export function DataProvider({ children }: { children: ReactNode }) {
       weightLogs,
       foodLogs,
       foodHistoryLogs,
+      excludedNutritionDates,
+      async setNutritionDayExcluded(loggedOn, excluded) {
+        if (!user || !profile) throw new Error('Пользователь не авторизован')
+        if (!isCalendarDate(loggedOn) || (excluded && loggedOn > isoDateInTimeZone(profile.time_zone))) {
+          throw new Error('Выберите сегодняшний или прошедший день.')
+        }
+        const table = requireSupabase().from('nutrition_day_exclusions')
+        const { error: saveError } = excluded
+          ? await table.upsert({ user_id: user.id, logged_on: loggedOn }, {
+              onConflict: 'user_id,logged_on', ignoreDuplicates: true,
+            })
+          : await table.delete().eq('user_id', user.id).eq('logged_on', loggedOn)
+        if (isNutritionDayExclusionsMissing(saveError)) {
+          throw new Error('Для обнуления дня требуется обновление базы данных.')
+        }
+        if (saveError) throw new Error('Не удалось сохранить отметку. Повторите попытку.')
+
+        exclusionsRevision.current += 1
+        setExcludedNutritionDates((current) => {
+          const next = new Set(current)
+          if (excluded) next.add(loggedOn)
+          else next.delete(loggedOn)
+          return next
+        })
+      },
       bibleBookmarks,
       bibleTreeProgress,
       bibleTreeProgressDate,
@@ -1154,6 +1196,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
           throw new Error('Эта задача отмечается автоматически по дневной норме калорий')
         }
         const today = isoDateInTimeZone(profile?.time_zone)
+        if (task && isNutritionTask(task) && excludedNutritionDates.has(today)) {
+          throw new Error('Сначала отмените обнуление в дневнике.')
+        }
         const existing = completions.find(
           (c) => c.task_id === taskId && c.completed_on === today,
         )
@@ -3294,6 +3339,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       weightLogs,
       foodLogs,
       foodHistoryLogs,
+      excludedNutritionDates,
       bibleBookmarks,
       bibleTreeProgress,
       bibleTreeProgressDate,

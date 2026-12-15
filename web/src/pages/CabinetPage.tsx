@@ -53,7 +53,7 @@ function getSavedCabinetTab(): CabinetTab {
 }
 
 export function CabinetPage() {
-  const { adminMode, loading, error, profile, tasks, completions, scheduledExercises } = useData()
+  const { adminMode, loading, error, profile, tasks, completions, excludedNutritionDates, scheduledExercises } = useData()
   const viewport = useViewport()
   const [tab, setTab] = useState<CabinetTab>(getSavedCabinetTab)
   const [mountedTabs, setMountedTabs] = useState<Set<CabinetTab>>(() => new Set([tab]))
@@ -68,10 +68,11 @@ export function CabinetPage() {
   const bibleToday = today
   const hasIncompleteDailyTasks = tasks.some((task) => {
     const taskToday = isBibleReadingTask(task) ? bibleToday : today
-    const automaticTask = task.withdrawal_syndrome || task.inverted_logic || (profile?.weight_enabled && isNutritionTask(task))
+    const automaticTask = task.withdrawal_syndrome || task.inverted_logic
+      || (isNutritionTask(task) && (profile?.weight_enabled || excludedNutritionDates.has(taskToday)))
     const habitFormed = task.countdown_enabled
       ? getCountdownTaskProgress(task, completions, taskToday, profile?.time_zone).finished
-      : getRegularTaskProgressDays(task, completions, taskToday, profile?.time_zone) >= task.habit_days
+      : getRegularTaskProgressDays(task, completions, taskToday, profile?.time_zone, excludedNutritionDates) >= task.habit_days
     const completedToday = completions.some(
       (completion) => completion.task_id === task.id && completion.completed_on === taskToday,
     )

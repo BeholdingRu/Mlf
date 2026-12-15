@@ -50,7 +50,8 @@ function getSavedWeightChartWeekday(): WeightChartWeekday {
 }
 
 export function StatsView() {
-  const { tasks, completions, weightLogs, profile, saveWeightSettings, saveDesiredWeight, adminMode } = useData()
+  const { tasks, completions, excludedNutritionDates, weightLogs, profile, saveWeightSettings, saveDesiredWeight, adminMode } = useData()
+  const today = isoDateInTimeZone(profile?.time_zone)
   const [subTab, setSubTab] = useState<StatsSubTab>(getSavedStatsSubTab)
   const [target, setTarget] = useState(
     profile?.target_weight != null ? String(profile.target_weight) : '',
@@ -268,8 +269,9 @@ export function StatsView() {
                         ?? getRegularTaskProgress(
                           task,
                           completions,
-                          undefined,
+                          today,
                           profile?.time_zone,
+                          excludedNutritionDates,
                         )
                       return (
                         <li key={task.id} className="task-row stat">

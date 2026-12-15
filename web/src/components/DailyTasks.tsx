@@ -102,6 +102,7 @@ export function DailyTasks({ onContinueBibleReading }: { onContinueBibleReading?
     tasks,
     taskSeparators,
     completions,
+    excludedNutritionDates,
     completeToday,
     profile,
     addTask,
@@ -712,7 +713,9 @@ export function DailyTasks({ onContinueBibleReading }: { onContinueBibleReading?
                 task.withdrawal_restart_on,
                 testToday,
               )
-              const doneToday = completions.some(
+              const nutritionTask = isNutritionTask(task)
+              const nutritionFailed = nutritionTask && excludedNutritionDates.has(taskToday)
+              const doneToday = !nutritionFailed && completions.some(
                 (c) => c.task_id === task.id
                   && c.completed_on === taskToday
                   && c.progress_neutral !== true,
@@ -721,8 +724,8 @@ export function DailyTasks({ onContinueBibleReading }: { onContinueBibleReading?
                 ? getCountdownTaskProgress(task, completions, testToday, profile?.time_zone)
                 : null
               const actualTotalDays = countdownProgress?.progressDays
-                ?? getRegularTaskProgressDays(task, completions, taskToday, profile?.time_zone)
-              const totalDays = adminMode && !task.withdrawal_syndrome && !task.countdown_enabled
+                ?? getRegularTaskProgressDays(task, completions, taskToday, profile?.time_zone, excludedNutritionDates)
+              const totalDays = adminMode && !task.withdrawal_syndrome && !task.countdown_enabled && !nutritionTask
                 ? getVirtualCompletionDays(task.created_at, testToday)
                 : actualTotalDays
               const habitFormed = !task.withdrawal_syndrome && !task.countdown_enabled && totalDays >= task.habit_days
@@ -731,7 +734,10 @@ export function DailyTasks({ onContinueBibleReading }: { onContinueBibleReading?
               const habit = withdrawalPhase
                 ? percent(withdrawalPhase.remainingDays, withdrawalPhase.durationDays)
                 : percent(totalDays, task.habit_days)
-              const automaticNutritionTask = profile?.weight_enabled && isNutritionTask(task)
+              const automaticNutritionTask = profile?.weight_enabled && nutritionTask
+              const taskResultClass = nutritionFailed || (doneToday && task.inverted_logic)
+                ? ' inverted-failed'
+                : doneToday ? ' done' : ''
               const usesAutomaticCompletion = automaticNutritionTask
                 || isBibleReadingTask(task)
                 || isSabbathSchoolTask(task)
@@ -739,7 +745,7 @@ export function DailyTasks({ onContinueBibleReading }: { onContinueBibleReading?
               return (
                 <li
                   key={task.id}
-                  className={`task-row${doneToday && !taskFinished ? task.inverted_logic ? ' inverted-failed' : ' done' : ''}${automaticNutritionTask ? ' automatic' : ''}${usesYellowCompletionIndicator ? ' yellow-completion-indicator' : ''}${habitFormed ? ' habit-formed' : ''}${countdownFinished ? ' countdown-finished' : ''}${withdrawalPhase ? ` withdrawal-${withdrawalPhase.tone}` : ''}`}
+                  className={`task-row${taskFinished ? '' : taskResultClass}${automaticNutritionTask && !nutritionFailed ? ' automatic' : ''}${usesYellowCompletionIndicator ? ' yellow-completion-indicator' : ''}${habitFormed ? ' habit-formed' : ''}${countdownFinished ? ' countdown-finished' : ''}${withdrawalPhase ? ` withdrawal-${withdrawalPhase.tone}` : ''}`}
                 >
                   {withdrawalPhase ? (
                     <button
@@ -768,7 +774,7 @@ export function DailyTasks({ onContinueBibleReading }: { onContinueBibleReading?
                     <button
                       type="button"
                       className={`check${task.inverted_logic ? ' inverted' : ''}`}
-                      disabled={busyId === task.id || doneToday || automaticNutritionTask}
+                      disabled={busyId === task.id || doneToday || automaticNutritionTask || nutritionFailed}
                       onClick={async () => {
                         if (task.inverted_logic) {
                           setInvertedConfirmationTaskId(task.id)
@@ -783,14 +789,14 @@ export function DailyTasks({ onContinueBibleReading }: { onContinueBibleReading?
                       }}
                       aria-pressed={doneToday}
                       aria-label={
-                        automaticNutritionTask
+                        nutritionFailed ? 'Питание за сегодня обнулено в дневнике' : automaticNutritionTask
                           ? 'Ручное выполнение недоступно: задача отмечается автоматически по калориям'
                           : doneToday
                             ? task.inverted_logic ? 'Провал отмечен сегодня' : 'Выполнено сегодня'
                             : task.inverted_logic ? 'Отметить невыполнение задачи' : 'Отметить выполнение'
                       }
                     >
-                      {doneToday ? task.inverted_logic ? '!' : '✓' : ''}
+                      {nutritionFailed ? '!' : doneToday ? task.inverted_logic ? '!' : '✓' : ''}
                     </button>
                   )}
                   <div className="task-body">
@@ -816,7 +822,9 @@ export function DailyTasks({ onContinueBibleReading }: { onContinueBibleReading?
                     </div>
                     {!taskFinished && (
                       <span className="hint">
-                        {automaticNutritionTask
+                        {nutritionFailed
+                          ? 'День не выполнен. Обнуление можно отменить в дневнике.'
+                          : automaticNutritionTask
                           ? doneToday
                             ? 'Выполнено автоматически по дневной норме калорий'
                             : 'Будет отмечена автоматически в 00:00, если норма калорий не превышена'

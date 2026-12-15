@@ -1,4 +1,4 @@
-import { localISODate } from './dates'
+import { localISODate } from './dates.ts'
 import type { TaskInvertedLogicHistoryEntry } from './types'
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/

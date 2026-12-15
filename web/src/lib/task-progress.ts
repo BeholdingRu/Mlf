@@ -1,5 +1,6 @@
-import { daysInclusive, isoDateInTimeZone, localISODate, parseISODate } from './dates'
-import { normalizeTaskInvertedLogicHistory } from './task-inverted-logic-history'
+import { daysInclusive, isoDateInTimeZone, localISODate, parseISODate } from './dates.ts'
+import { isNutritionTask } from './nutrition-task.ts'
+import { normalizeTaskInvertedLogicHistory } from './task-inverted-logic-history.ts'
 import type { Task, TaskCompletion } from './types'
 
 export function getRegularTaskProgress(
@@ -7,10 +8,12 @@ export function getRegularTaskProgress(
   completions: TaskCompletion[],
   today = localISODate(),
   timeZone?: string | null,
+  excludedNutritionDates?: ReadonlySet<string>,
 ) {
   const createdOn = isoDateInTimeZone(timeZone, new Date(task.created_at))
   if (today < createdOn) return { progressDays: 0, successfulDays: 0, missedDays: 0, missedDates: [] as string[] }
 
+  const forcedMisses = excludedNutritionDates?.size && isNutritionTask(task) ? excludedNutritionDates : null
   const completedDates = new Set(
     completions
       .filter((completion) => (
@@ -54,28 +57,21 @@ export function getRegularTaskProgress(
       invertedOnDate = invertedLogicHistory[historyIndex].inverted_logic
       historyIndex += 1
     }
+    // A formed habit stays frozen unless the user explicitly fails a nutrition day.
+    // A reset overrides both a normal completion and a neutral one, including today.
+    const active = progressDays < task.habit_days && !neutralDates.has(date)
     const marked = completedDates.has(date)
-    if (neutralDates.has(date)) {
-      // A neutral day neither advances nor reduces task progress.
-    } else if (invertedOnDate) {
-      if (marked) {
-        missedDays += 1
-        missedDates.push(date)
-        progressDays = Math.max(0, progressDays - 1)
-      } else if (date < today) {
-        successfulDays += 1
-        progressDays += 1
-      }
-    } else if (marked) {
-      successfulDays += 1
-      progressDays += 1
-    } else if (date < today) {
+    const missed = invertedOnDate ? marked : !marked && date < today
+    if (forcedMisses?.has(date) || (active && missed)) {
       missedDays += 1
       missedDates.push(date)
       progressDays = Math.max(0, progressDays - 1)
+    } else if (active && (invertedOnDate ? date < today : marked)) {
+      successfulDays += 1
+      progressDays += 1
     }
 
-    if (progressDays >= task.habit_days) {
+    if (!forcedMisses && progressDays >= task.habit_days) {
       return { progressDays: task.habit_days, successfulDays, missedDays, missedDates }
     }
     cursor.setDate(cursor.getDate() + 1)
@@ -89,8 +85,9 @@ export function getRegularTaskProgressDays(
   completions: TaskCompletion[],
   today = localISODate(),
   timeZone?: string | null,
+  excludedNutritionDates?: ReadonlySet<string>,
 ) {
-  return getRegularTaskProgress(task, completions, today, timeZone).progressDays
+  return getRegularTaskProgress(task, completions, today, timeZone, excludedNutritionDates).progressDays
 }
 
 /**
