@@ -1025,6 +1025,7 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, onSave
         setExecution((current) => ({
           ...current,
           restEndsAt: null,
+          setInProgress: current.completed ? false : true,
         }))
         return
       }
@@ -1090,7 +1091,7 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, onSave
       await onSave({ parameters_locked: true })
       setExecution({
         started: true,
-        setInProgress: !exercise.drop_set_enabled,
+        setInProgress: true,
         remainingSets: totalSets,
         restEndsAt: null,
         completed: false,
@@ -1328,7 +1329,7 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, onSave
         </div>
       )}
       {saveError && <p className="banner error" role="alert">{saveError}</p>}
-      <div className="workout-exercise-actions">
+      <div className="workout-exercise-actions" hidden={execution.started}>
         {editing ? (
           <button type="button" className="primary compact" onClick={() => void handleSave()} disabled={saving || exercise.parameters_locked}>
             {saving ? 'Сохранение...' : 'Сохранить'}
@@ -1367,11 +1368,11 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, onSave
               )}
               <button
                 type="button"
-                className={execution.setInProgress ? 'danger compact' : 'primary compact'}
+                className="danger compact"
                 onClick={handleSetButtonClick}
                 disabled={restSeconds !== null || execution.completed || saving}
               >
-                {execution.setInProgress ? 'Закончить подход' : 'Начать подход'}
+                Закончить подход
               </button>
               <p className="remaining-sets">
                 Осталось подходов: <strong>{execution.remainingSets}</strong>
