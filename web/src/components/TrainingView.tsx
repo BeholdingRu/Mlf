@@ -145,7 +145,7 @@ export function TrainingView() {
   const renderCopyField = (exercise: ScheduledExercise, field: 'weight' | 'repetitions' | 'sets' | 'restDuration', label: string, fallback: string | number | null) => {
     const draft = copySourceDate === exercise.planned_on ? copyDrafts[exercise.id] : undefined
     if (!draft) return fallback ?? '—'
-    return <input className="copy-workout-input" type="text" inputMode={field === 'restDuration' ? 'text' : field === 'weight' ? 'decimal' : 'numeric'} aria-label={`${label}: ${exercise.exercise_name}`} placeholder={field === 'restDuration' ? 'мм:сс' : '—'} value={draft[field]} disabled={copySaving || (field === 'restDuration' && !draft.restTimerEnabled && !exercise.drop_set_enabled)} onChange={(event) => setCopyDrafts((previous) => ({ ...previous, [exercise.id]: { ...previous[exercise.id], [field]: event.target.value } }))} />
+    return <input className="copy-workout-input" type="text" inputMode={field === 'restDuration' ? 'numeric' : field === 'weight' ? 'decimal' : 'numeric'} aria-label={`${label}: ${exercise.exercise_name}`} placeholder={field === 'restDuration' ? 'ММ:СС' : '—'} value={draft[field]} disabled={copySaving || (field === 'restDuration' && !draft.restTimerEnabled && !exercise.drop_set_enabled)} onChange={(event) => setCopyDrafts((previous) => ({ ...previous, [exercise.id]: { ...previous[exercise.id], [field]: field === 'restDuration' ? maskRestDurationInput(event.target.value) : event.target.value } }))} />
   }
   const copyButtonRef = useRef<HTMLButtonElement>(null)
   const workoutHistory = useMemo(() => {
@@ -1320,7 +1320,7 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, onSave
                   <label>
                     Отдых после подхода
                     <input type="text" inputMode="text" value={row.restDuration} placeholder="ММ:СС" maxLength={5}
-                      onChange={(event) => change('restDuration', event.target.value.replace(/[^\d:]/g, ''))} />
+                      onChange={(event) => change('restDuration', maskRestDurationInput(event.target.value))} />
                   </label>
                 </div>
               </fieldset>
@@ -1329,7 +1329,7 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, onSave
         </div>
       )}
       {saveError && <p className="banner error" role="alert">{saveError}</p>}
-      <div className="workout-exercise-actions" hidden={execution.started}>
+      {!execution.started && <div className="workout-exercise-actions">
         {editing ? (
           <button type="button" className="primary compact" onClick={() => void handleSave()} disabled={saving || exercise.parameters_locked}>
             {saving ? 'Сохранение...' : 'Сохранить'}
@@ -1339,17 +1339,17 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, onSave
             Редактировать
           </button>
         )}
-      </div>
+      </div>}
       {showExecutionControls && (
         <div className="exercise-execution">
-          <button
+          {(!execution.started || execution.completed) && <button
             type="button"
             className={execution.completed ? 'primary compact exercise-completed' : 'primary compact'}
             onClick={() => void handleStartExercise()}
             disabled={execution.started || exercise.parameters_locked || saving || editing}
           >
             {execution.completed ? 'Упражнение выполнено' : exercise.parameters_locked ? 'Упражнение начато' : 'Начать упражнение'}
-          </button>
+          </button>}
           {execution.completed && getWorkedWeight(exercise) !== null && (
             <p className="worked-weight">
               Отработанный вес: <strong>{formatWeight(getWorkedWeight(exercise)!)} кг</strong>
@@ -1395,6 +1395,14 @@ function formatRestDuration(value: string | null) {
   const normalizedMinutes = minutes.replace(/\D/g, '').slice(0, 2).padStart(2, '0')
   const normalizedSeconds = seconds.replace(/\D/g, '').slice(0, 2).padEnd(2, '0')
   return `${normalizedMinutes}:${normalizedSeconds}`
+}
+
+function maskRestDurationInput(value: string) {
+  const digits = value.replace(/\D/g, '').slice(0, 4)
+  if (!digits) return ''
+  const minutes = digits.slice(0, 2).padStart(2, '0')
+  const seconds = digits.slice(2).padEnd(2, '0')
+  return `${minutes}:${seconds}`
 }
 
 function formatCountdown(totalSeconds: number) {

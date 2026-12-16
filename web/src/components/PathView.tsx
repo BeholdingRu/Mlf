@@ -29,7 +29,6 @@ const SUB_TABS: { id: PathSubTab; label: string }[] = [
   { id: 'bookmarks', label: 'Закладки' },
   { id: 'sh', label: 'С.Ш.' },
   { id: 'shalom-school', label: 'Школа Шалом' },
-  { id: 'mindfulness-practicum', label: 'Практикум осознанности' },
 ]
 
 const PATH_DAYS: { id: PathDay; label: string }[] = [
@@ -477,7 +476,7 @@ export function PathView({ bibleNavigationRequest }: { bibleNavigationRequest?: 
             ) : (
               <p className="banner error">Выберите часовой пояс в настройках, чтобы учитывать заход солнца.</p>
             )}
-            <section className="path-sh-notes" aria-label="Заметки Субботней школы">
+            <section hidden className="path-sh-notes" aria-label="Заметки Субботней школы">
               <div className="path-sh-notes-heading">
                 <h3>Заметки</h3>
                 <button type="button" className="add-button" onClick={startShNote} disabled={busyNoteId !== null || !saturdaySchoolCategoryId}>

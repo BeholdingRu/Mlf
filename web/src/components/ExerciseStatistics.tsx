@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { ScheduledExercise } from '../lib/types'
+import { getExerciseWorkedWeight } from '../lib/drop-sets'
 
 type ExerciseStatisticsProps = {
   exercises: ScheduledExercise[]
@@ -72,6 +73,15 @@ export function ExerciseStatistics({ exercises, from, to, periodLabel, onClose }
         || a.exerciseType.localeCompare(b.exerciseType, 'ru-RU')
       ))
   }, [allTimeEnabled, exercises, selectedPeriod])
+  const totalWorkedWeight = useMemo(() => exercises
+    .filter((exercise) => exercise.completed && (
+      allTimeEnabled || (
+        exercise.planned_on >= selectedPeriod.from
+        && exercise.planned_on <= selectedPeriod.to
+      )
+    ))
+    .reduce((total, exercise) => total + (getExerciseWorkedWeight(exercise) ?? 0), 0),
+  [allTimeEnabled, exercises, selectedPeriod])
 
   const activePeriodLabel = allTimeEnabled ? 'за всё время' : selectedPeriod.label
 
@@ -137,6 +147,9 @@ export function ExerciseStatistics({ exercises, from, to, periodLabel, onClose }
             </button>
           </div>
         </div>
+        <p className="exercise-statistics-total-worked-weight">
+          Общий выполненный вес: <strong>{formatAverage(totalWorkedWeight)} кг</strong>
+        </p>
         {statistics.length === 0 ? (
           <p className="empty">За этот период нет выполненных упражнений.</p>
         ) : (

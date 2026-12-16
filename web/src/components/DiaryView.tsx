@@ -461,6 +461,43 @@ export function DiaryView() {
       (sum, exercise) => sum + (getWorkedWeight(exercise) ?? 0),
       0,
     )
+    const plannedWorkedWeight = scheduledExercises
+      .filter((exercise) => exercise.planned_on >= statisticsMonthStart && exercise.planned_on <= statisticsMonthEnd)
+      .reduce((sum, exercise) => sum + (getWorkedWeight(exercise) ?? 0), 0)
+    const now = new Date()
+    const isCurrentMonth = now.getFullYear() === activeMonth.getFullYear()
+      && now.getMonth() === activeMonth.getMonth()
+    const showMonthForecast = isCurrentMonth && now.getDate() < daysInMonth
+    const elapsedDays = isCurrentMonth ? Math.min(now.getDate(), daysInMonth) : daysInMonth
+    const forecastWorkedWeight = elapsedDays > 0
+      ? workedWeight / elapsedDays * daysInMonth
+      : 0
+    const previousMonthComparisons = Array.from({ length: 3 }, (_, index) => {
+      const monthDate = new Date(activeMonth.getFullYear(), activeMonth.getMonth() - index - 1, 1)
+      const previousStart = localISODate(monthDate)
+      const previousEnd = localISODate(new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0))
+      const previousWeight = scheduledExercises
+        .filter((exercise) => exercise.completed
+          && exercise.planned_on >= previousStart
+          && exercise.planned_on <= previousEnd)
+        .reduce((sum, exercise) => sum + (getWorkedWeight(exercise) ?? 0), 0)
+      return previousWeight > 0
+        ? `${(((forecastWorkedWeight - previousWeight) / previousWeight) * 100).toLocaleString('ru-RU', { maximumFractionDigits: 1, signDisplay: 'always' })}%`
+        : '—'
+    })
+    const plannedMonthComparisons = Array.from({ length: 3 }, (_, index) => {
+      const monthDate = new Date(activeMonth.getFullYear(), activeMonth.getMonth() - index - 1, 1)
+      const previousStart = localISODate(monthDate)
+      const previousEnd = localISODate(new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0))
+      const previousWeight = scheduledExercises
+        .filter((exercise) => exercise.completed
+          && exercise.planned_on >= previousStart
+          && exercise.planned_on <= previousEnd)
+        .reduce((sum, exercise) => sum + (getWorkedWeight(exercise) ?? 0), 0)
+      return previousWeight > 0
+        ? `${(((plannedWorkedWeight - previousWeight) / previousWeight) * 100).toLocaleString('ru-RU', { maximumFractionDigits: 1, signDisplay: 'always' })}%`
+        : '—'
+    })
 
     return {
       calories,
@@ -470,6 +507,11 @@ export function DiaryView() {
       weightChange,
       weightMeasurements: monthWeightLogs.length,
       workedWeight,
+      plannedWorkedWeight,
+      forecastWorkedWeight,
+      previousMonthComparisons,
+      plannedMonthComparisons,
+      showMonthForecast,
       completedExercises: monthCompletedExercises.length,
     }
   })()
@@ -1631,6 +1673,21 @@ export function DiaryView() {
                       ? 'Завершённых упражнений нет'
                       : 'Не запланировано'}
                 </p>
+                <p className="worked-weight diary-month-worked-weight">
+                  Общий выполненный вес за месяц: <strong>{formatWeight(monthSummary.workedWeight)} кг</strong>
+                </p>
+                {monthSummary.showMonthForecast && (
+                  <>
+                    <p className="worked-weight diary-month-worked-weight">
+                      Прогноз на {activeMonth.toLocaleDateString('ru-RU', { month: 'long' })}: <strong>{formatWeight(monthSummary.forecastWorkedWeight)} кг</strong>{' '}
+                      <span className="diary-month-forecast-comparison">({monthSummary.previousMonthComparisons.join(' / ')})</span>
+                    </p>
+                    <p className="worked-weight diary-month-worked-weight">
+                      Прогноз по плану: <strong>{formatWeight(monthSummary.plannedWorkedWeight)} кг</strong>{' '}
+                      <span className="diary-month-forecast-comparison">({monthSummary.plannedMonthComparisons.join(' / ')})</span>
+                    </p>
+                  </>
+                )}
               </div>
               <div className="diary-section-actions">
                 {plannedExercises.length > 0 && (

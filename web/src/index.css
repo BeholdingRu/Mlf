@@ -11711,3 +11711,6 @@ button.meal-menu-plan-group-marker.inactive:disabled {
 @media (max-width: 768px) {
   .modal-overlay > .modal-content.external-meal-editor { max-height: calc((100dvh - 24px) / var(--font-scale)); overflow: hidden; }
 }
+.path-sh-notes {
+  display: none !important;
+}
