@@ -18,6 +18,26 @@
   --retro-grid: color-mix(in srgb, var(--leaf-fill) 7%, transparent);
 }
 
+:root[data-interface-style='style-1'] .sabbath-school-embedded-lessons {
+  border: 2px solid var(--retro-case-light);
+  border-left: 5px solid var(--retro-amber);
+  background: var(--retro-case);
+  box-shadow: 5px 5px 0 var(--retro-black), inset 0 0 18px color-mix(in srgb, var(--retro-green) 5%, transparent);
+}
+
+:root[data-interface-style='style-1'] .sabbath-school-embedded-lessons-heading {
+  border-bottom: 1px solid var(--retro-case-light);
+  color: var(--retro-amber);
+  text-shadow: 2px 2px 0 var(--retro-black);
+  background: var(--retro-case);
+}
+
+:root[data-interface-style='style-1'] .sabbath-school-embedded-lessons iframe {
+  background: var(--retro-black);
+  border-top: 1px solid var(--retro-case-light);
+  filter: brightness(0.85);
+}
+
 :root[data-interface-style='style-1'] .cabinet {
   isolation: isolate;
   grid-template-columns: 318px minmax(0, 1fr);

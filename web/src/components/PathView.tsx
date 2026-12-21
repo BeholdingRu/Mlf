@@ -124,7 +124,10 @@ export function PathView({ bibleNavigationRequest }: { bibleNavigationRequest?: 
   const [busyNoteId, setBusyNoteId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [noteFormFullscreen, setNoteFormFullscreen] = useState(getSavedMindfulnessNoteFullscreenState)
-  const [sabbathSchoolLinkDialogOpen, setSabbathSchoolLinkDialogOpen] = useState(false)
+  const [sabbathSchoolLessonsOpen, setSabbathSchoolLessonsOpen] = useState(false)
+  const sabbathSchoolLinkDialogOpen = false
+  const setSabbathSchoolLinkDialogOpen = setSabbathSchoolLessonsOpen
+  const openSabbathSchoolLessons = (_target: 'tab' | 'window') => setSabbathSchoolLessonsOpen(true)
   useEffect(() => {
     window.sessionStorage.setItem(PATH_SUB_TAB_STORAGE_KEY, subTab)
   }, [subTab])
@@ -242,16 +245,7 @@ export function PathView({ bibleNavigationRequest }: { bibleNavigationRequest?: 
 
   function handleSabbathSchoolWebsiteClick(event: MouseEvent<HTMLAnchorElement>) {
     event.preventDefault()
-    setSabbathSchoolLinkDialogOpen(true)
-  }
-
-  function openSabbathSchoolLessons(target: 'tab' | 'window') {
-    if (target === 'tab') {
-      window.open(SABBATH_SCHOOL_LESSONS_URL, '_blank', 'noopener,noreferrer')
-    } else {
-      window.open(SABBATH_SCHOOL_LESSONS_URL, 'sabbath-school-lessons', 'noopener,noreferrer,popup,width=1100,height=800')
-    }
-    setSabbathSchoolLinkDialogOpen(false)
+    setSabbathSchoolLessonsOpen(true)
   }
 
   function resetNoteForm() {
@@ -742,7 +736,13 @@ export function PathView({ bibleNavigationRequest }: { bibleNavigationRequest?: 
           {error && <p className="banner error">{error}</p>}
         </section>
       ) : null}
-      {sabbathSchoolLinkDialogOpen && (
+      {sabbathSchoolLessonsOpen && (
+        <section className="sabbath-school-embedded-lessons" aria-label="Уроки Субботней школы">
+          <div className="sabbath-school-embedded-lessons-heading"><strong>Уроки Субботней школы</strong><button type="button" className="sabbath-school-link-cancel" onClick={() => setSabbathSchoolLessonsOpen(false)}>Закрыть</button></div>
+          <iframe title="Уроки Субботней школы" src={SABBATH_SCHOOL_LESSONS_URL} loading="lazy" />
+        </section>
+      )}
+      {false && sabbathSchoolLinkDialogOpen && (
         <div className="modal-backdrop" role="presentation" onClick={() => setSabbathSchoolLinkDialogOpen(false)}>
           <section
             className="sabbath-school-link-dialog"
