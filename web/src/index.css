@@ -11737,3 +11737,33 @@ button.meal-menu-plan-group-marker.inactive:disabled {
   border: 0;
   background: #fff;
 }
+
+.bible-embedded-translation {
+  margin: .75rem 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--panel);
+}
+
+.bible-embedded-translation-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: .5rem .75rem;
+  color: var(--moss);
+}
+
+.bible-embedded-translation iframe {
+  display: block;
+  width: 100%;
+  min-height: 360px;
+  border: 0;
+}
+
+/* Внешние переводы доступны только в desktop-режиме. */
+@media (max-width: 768px) {
+  .bible-embedded-translation {
+    display: none;
+  }
+}

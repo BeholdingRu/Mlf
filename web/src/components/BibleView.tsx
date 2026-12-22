@@ -8,7 +8,7 @@ import {
   type BibleBook,
   type BibleNavigationTarget,
 } from '../lib/bible-books'
-import { EXTERNAL_BIBLE_TRANSLATIONS, openBibleTranslation } from '../lib/bible-translations'
+import { EXTERNAL_BIBLE_TRANSLATIONS, getBibleTranslationUrl } from '../lib/bible-translations'
 import { BIBLE_GROWTH_STAGE_STEPS, BIBLE_GROWTH_TOTAL_STEPS } from '../lib/bible-growth'
 import { DEFAULT_BIBLE_BOOKMARK_COLOR, normalizeBibleBookmarkColor } from '../lib/bible-bookmark-colors'
 import { recordLocalBibleChapter } from '../lib/bible-daily-reading'
@@ -91,6 +91,7 @@ export function BibleView({ navigationRequest }: { navigationRequest?: BibleNavi
   const [book, setBook] = useState<BibleBook | null>(requestedNavigation.book)
   const [chapter, setChapter] = useState<number | null>(requestedNavigation.chapter)
   const [verses, setVerses] = useState<BibleVerse[]>([])
+  const [embeddedTranslation, setEmbeddedTranslation] = useState<{ verse: number; label: string; url: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [chapterListOpen, setChapterListOpen] = useState(false)
   const [playlistInfoOpen, setPlaylistInfoOpen] = useState(false)
@@ -424,7 +425,7 @@ export function BibleView({ navigationRequest }: { navigationRequest?: BibleNavi
 
   function openExternalBibleVerse(verse: number, translation: typeof EXTERNAL_BIBLE_TRANSLATIONS[number]) {
     if (!book || !chapter) return
-    openBibleTranslation(book, chapter, verse, translation)
+    setEmbeddedTranslation({ verse, label: translation.label, url: getBibleTranslationUrl(book, chapter, verse, translation) })
     setActiveVerseMenu(null)
     setBookmarkFormVerse(null)
   }
@@ -716,6 +717,15 @@ export function BibleView({ navigationRequest }: { navigationRequest?: BibleNavi
                           </span>
                           {verse.text}
                         </p>
+                        {embeddedTranslation?.verse === verse.verse && (
+                          <section className="bible-embedded-translation" aria-label={`Перевод стиха: ${embeddedTranslation.label}`}>
+                            <div className="bible-embedded-translation-heading">
+                              <strong>{embeddedTranslation.label}</strong>
+                              <button type="button" onClick={() => setEmbeddedTranslation(null)}>Закрыть</button>
+                            </div>
+                            <iframe title={embeddedTranslation.label} src={embeddedTranslation.url} loading="lazy" />
+                          </section>
+                        )}
                         {includeTorahPortions && verse.end_portion_id && (
                           <div
                             className="torah-portion-marker torah-portion-end"
