@@ -38,6 +38,11 @@
   filter: brightness(0.85);
 }
 
+:root[data-interface-style='style-1'] .cabinet .diary-calendar-weight-toggle.active {
+  background: var(--retro-amber-fill) !important;
+  color: var(--retro-black) !important;
+}
+
 :root[data-interface-style='style-1'] .cabinet {
   isolation: isolate;
   grid-template-columns: 318px minmax(0, 1fr);

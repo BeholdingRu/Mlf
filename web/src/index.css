@@ -11761,6 +11761,107 @@ button.meal-menu-plan-group-marker.inactive:disabled {
   border: 0;
 }
 
+.diary-calendar-weight-toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  flex-wrap: wrap;
+  margin: .6rem auto 0;
+}
+
+.diary-calendar-weight-toggle.active {
+  background: var(--moss-fill) !important;
+  color: var(--ink) !important;
+}
+
+.diary-calendar-weight-range {
+  white-space: nowrap;
+  font-size: inherit;
+  line-height: 1.15;
+}
+
+.diary-calendar-weight-statistics-toggle {
+  margin-top: .45rem;
+  width: 100%;
+}
+
+.diary-weight-statistics-modal {
+  max-width: 720px;
+}
+
+.diary-weight-statistics-list {
+  display: grid;
+  gap: .5rem;
+}
+
+.diary-weight-statistics-total {
+  margin: 1rem 0 0;
+  padding-top: .75rem;
+  border-top: 1px solid var(--line);
+  font-size: 1.05em;
+}
+
+.diary-weight-statistics-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) auto auto;
+  gap: 1rem;
+  align-items: center;
+  padding: .65rem .8rem;
+  border: 1px solid var(--line);
+  background: var(--surface-muted);
+}
+
+@media (max-width: 600px) {
+  .diary-weight-statistics-row {
+    grid-template-columns: 1fr;
+    gap: .2rem;
+  }
+}
+
+@media (max-width: 600px) {
+  .diary-calendar-weight-range {
+    flex-basis: 100%;
+    text-align: center;
+  }
+}
+
+.calendar-day.calendar-weights-visible.has-missed-task::after,
+.calendar-day.calendar-weights-visible.has-missed-task::before {
+  display: none;
+}
+
+.calendar-day-weight {
+  display: block;
+  color: var(--moss);
+  font-size: .72em;
+  line-height: 1.1;
+}
+
+.calendar-day.calendar-day-min-weight {
+  color: #fff1c7 !important;
+  background: #3d566e !important;
+  z-index: 3;
+  outline: 3px solid #111;
+  outline-offset: -2px;
+  box-shadow: 0 0 0 2px #111, inset 0 0 0 2px #d8b4d0;
+}
+
+.calendar-day.selected {
+  z-index: 4;
+  background: var(--moss-fill) !important;
+  color: #1b1b1b !important;
+  text-shadow: none !important;
+}
+
+.calendar-day.selected > * {
+  position: relative;
+  z-index: 5;
+  color: inherit !important;
+  text-shadow: none !important;
+}
+
 /* Внешние переводы доступны только в desktop-режиме. */
 @media (max-width: 768px) {
   .bible-embedded-translation {

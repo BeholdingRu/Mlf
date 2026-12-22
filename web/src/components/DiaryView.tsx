@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useData } from '../hooks/useData'
-import type { DiaryStatisticsTargets, SavedProduct } from '../lib/types'
+import type { DiaryStatisticsTargets, SavedProduct, WeightLog } from '../lib/types'
 import {
   dateTimeInputInTimeZone,
   getAdminTestTime,
@@ -125,6 +125,8 @@ export function DiaryView() {
   )
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const [visibleMonth, setVisibleMonth] = useState<Date | null>(null)
+  const [showCalendarWeights, setShowCalendarWeights] = useState(false)
+  const [showWeightStatistics, setShowWeightStatistics] = useState(false)
   const [showProducts, setShowProducts] = useState(false)
   const [showNutritionStatistics, setShowNutritionStatistics] = useState(false)
   const [showNutritionPeriod, setShowNutritionPeriod] = useState(false)
@@ -429,12 +431,19 @@ export function DiaryView() {
     && hasTarget(statisticsTargets.weight7Days)
     ? firstWeight + (statisticsTargets.weight7Days / 7) * weightPeriodStatistics.elapsedDays
     : null
-  const firstWeekday = (activeMonth.getDay() + 6) % 7
   const daysInMonth = new Date(activeMonth.getFullYear(), activeMonth.getMonth() + 1, 0).getDate()
-  const emptyDays = Array.from({ length: firstWeekday })
   const monthDays = Array.from({ length: daysInMonth }, (_, index) => index + 1)
+  const trailingCalendarCells = Array.from({ length: 42 - monthDays.length })
   const statisticsMonthStart = localISODate(new Date(activeMonth.getFullYear(), activeMonth.getMonth(), 1))
   const statisticsMonthEnd = localISODate(new Date(activeMonth.getFullYear(), activeMonth.getMonth(), daysInMonth))
+  const monthWeightLogs = weightLogs.filter((log) => log.logged_on >= statisticsMonthStart && log.logged_on <= statisticsMonthEnd)
+  const lastMonthWeight = monthWeightLogs.reduce<WeightLog | null>(
+    (last, log) => (!last || log.logged_on > last.logged_on ? log : last),
+    null,
+  )
+  const minimumMonthWeight = monthWeightLogs.length
+    ? Math.min(...monthWeightLogs.map((log) => log.value))
+    : null
   const { datesWithMissedTasks, datesWithModerateCalorieOverrun } = useNutritionCalendarStatus(
     statisticsMonthStart, statisticsMonthEnd,
   )
@@ -515,6 +524,31 @@ export function DiaryView() {
       completedExercises: monthCompletedExercises.length,
     }
   })()
+  const weightMonthStatistics = useMemo(() => {
+    const grouped = new Map<string, WeightLog[]>()
+    for (const log of weightLogs) {
+      grouped.set(log.logged_on.slice(0, 7), [...(grouped.get(log.logged_on.slice(0, 7)) ?? []), log])
+    }
+    return [...grouped.entries()]
+      .sort(([a], [b]) => b.localeCompare(a))
+      .map(([month, logs]) => {
+        const sorted = [...logs].sort((a, b) => a.logged_on.localeCompare(b.logged_on))
+        return {
+          month,
+          first: sorted[0].value,
+          last: sorted.at(-1)!.value,
+        }
+      })
+  }, [weightLogs])
+  const totalWeightChange = useMemo(() => {
+    const sorted = [...weightLogs].sort((a, b) => a.logged_on.localeCompare(b.logged_on))
+    return formatSignedWeightChange(sorted[0]?.value, sorted.at(-1)?.value)
+  }, [weightLogs])
+  const activeMonthKey = `${activeMonth.getFullYear()}-${String(activeMonth.getMonth() + 1).padStart(2, '0')}`
+  const previousMonthDate = new Date(activeMonth.getFullYear(), activeMonth.getMonth() - 1, 1)
+  const previousMonthKey = `${previousMonthDate.getFullYear()}-${String(previousMonthDate.getMonth() + 1).padStart(2, '0')}`
+  const activeMonthLastWeight = weightMonthStatistics.find((item) => item.month === activeMonthKey)?.last
+  const previousMonthLastWeight = weightMonthStatistics.find((item) => item.month === previousMonthKey)?.last
   const previousMonth = () => {
     setVisibleMonth(new Date(activeMonth.getFullYear(), activeMonth.getMonth() - 1, 1))
   }
@@ -897,9 +931,6 @@ export function DiaryView() {
                 {weekday}
               </span>
             ))}
-            {emptyDays.map((_, index) => (
-              <span key={`empty-${index}`} />
-            ))}
             {monthDays.map((day) => {
               const iso = localISODate(new Date(activeMonth.getFullYear(), activeMonth.getMonth(), day))
               const isFriday = new Date(activeMonth.getFullYear(), activeMonth.getMonth(), day).getDay() === 5
@@ -914,8 +945,12 @@ export function DiaryView() {
               const isExcluded = excludedNutritionDates.has(iso)
               const hasModerateCalorieOverrun = !isExcluded && datesWithModerateCalorieOverrun.has(iso)
               const isToday = actualToday === iso
+              const dayWeight = showCalendarWeights ? weightLogs.find((log) => log.logged_on === iso) : null
+              const isMinimumMonthWeight = dayWeight?.value === minimumMonthWeight && minimumMonthWeight !== null
               const classes = [
                 'calendar-day',
+                showCalendarWeights ? 'calendar-weights-visible' : '',
+                isMinimumMonthWeight ? 'calendar-day-min-weight' : '',
                 datesWithRecords.has(iso) ? 'has-food' : '',
                 hasModerateCalorieOverrun
                   ? 'has-moderate-calorie-overrun'
@@ -945,12 +980,33 @@ export function DiaryView() {
                   aria-label={`${day}${sunsetTime ? `, заход солнца ${sunsetTime}` : ''}${isExcluded ? ', питание обнулено' : ''}`}
                 >
                   <span className="calendar-day-number">{day}</span>
-                  {sunsetTime && <small className="calendar-sunset">{sunsetTime}</small>}
-                  {isToday && !isExcluded && <span className="calendar-today-hatch" aria-hidden="true" />}
+                  {sunsetTime && !showCalendarWeights && <small className="calendar-sunset">{sunsetTime}</small>}
+                  {showCalendarWeights && dayWeight ? (
+                    <small className="calendar-day-weight">{formatWeight(dayWeight.value)} кг</small>
+                  ) : isToday && !isExcluded && <span className="calendar-today-hatch" aria-hidden="true" />}
                 </button>
               )
             })}
+            {trailingCalendarCells.map((_, index) => <span key={`empty-end-${index}`} aria-hidden="true" />)}
           </div>
+          <button
+            type="button"
+            className={`primary compact diary-calendar-weight-toggle${showCalendarWeights ? ' active' : ''}`}
+            aria-pressed={showCalendarWeights}
+            onClick={() => setShowCalendarWeights((visible) => !visible)}
+          >
+            Вес
+            {showCalendarWeights && minimumMonthWeight !== null && (
+              <span className="diary-calendar-weight-range">
+                {' '} ({formatMonthlyWeightChange(previousMonthLastWeight, activeMonthLastWeight ?? lastMonthWeight?.value ?? minimumMonthWeight)})
+              </span>
+            )}
+          </button>
+          {showCalendarWeights && (
+            <button type="button" className="primary compact diary-calendar-weight-statistics-toggle" onClick={() => setShowWeightStatistics(true)}>
+              Статистика
+            </button>
+          )}
         </div>
 
 
@@ -1917,6 +1973,30 @@ export function DiaryView() {
           </section>
         </div>
       )}
+      {showWeightStatistics && (
+        <div className="modal-overlay" role="presentation" onClick={() => setShowWeightStatistics(false)}>
+          <section className="modal-content diary-weight-statistics-modal" role="dialog" aria-modal="true" aria-labelledby="diary-weight-statistics-title" onClick={(event) => event.stopPropagation()}>
+            <header className="diary-period-details-head">
+              <h2 id="diary-weight-statistics-title">Статистика веса</h2>
+              <button type="button" className="icon-close" aria-label="Закрыть статистику веса" onClick={() => setShowWeightStatistics(false)}>×</button>
+            </header>
+            {weightMonthStatistics.length === 0 ? (
+              <p className="empty">Нет записей веса.</p>
+            ) : (
+              <div className="diary-weight-statistics-list">
+                {weightMonthStatistics.map((item, index) => (
+                  <div key={item.month} className="diary-weight-statistics-row">
+                    <strong>{formatMonthLabel(item.month)}</strong>
+                    <span>последний: {formatWeight(item.last)} кг</span>
+                    <span>({formatMonthlyWeightChange(weightMonthStatistics[index + 1]?.last, item.last)})</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            <p className="diary-weight-statistics-total">Всего: <strong>{totalWeightChange}</strong></p>
+          </section>
+        </div>
+      )}
     </section>
   )
 }
@@ -1929,6 +2009,25 @@ function formatDaysCount(value: number) {
 
 function formatWeight(value: number) {
   return Number(value).toLocaleString('ru-RU', { maximumFractionDigits: 1 })
+}
+
+function formatSignedWeightChange(first: number | undefined, last: number | undefined) {
+  if (first === undefined || last === undefined) return '—'
+  const change = last - first
+  if (change === 0) return '0,0 кг'
+  return `${change > 0 ? '+' : '−'}${formatWeight(Math.abs(change))} кг`
+}
+
+function formatMonthlyWeightChange(previousLast: number | undefined, currentLast: number) {
+  if (previousLast === undefined) return '—'
+  const change = currentLast - previousLast
+  if (change === 0) return '0,0 кг'
+  return `${change > 0 ? '+' : '−'}${formatWeight(Math.abs(change))} кг`
+}
+
+function formatMonthLabel(value: string) {
+  const [year, month] = value.split('-').map(Number)
+  return new Date(year, month - 1, 1).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' })
 }
 
 function formatPeriodWeightRange(
