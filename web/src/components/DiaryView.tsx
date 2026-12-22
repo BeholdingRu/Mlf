@@ -470,6 +470,19 @@ export function DiaryView() {
       (sum, exercise) => sum + (getWorkedWeight(exercise) ?? 0),
       0,
     )
+    const workedWeightComparisons = Array.from({ length: 3 }, (_, index) => {
+      const monthDate = new Date(activeMonth.getFullYear(), activeMonth.getMonth() - index - 1, 1)
+      const previousStart = localISODate(monthDate)
+      const previousEnd = localISODate(new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0))
+      const previousWeight = scheduledExercises
+        .filter((exercise) => exercise.completed
+          && exercise.planned_on >= previousStart
+          && exercise.planned_on <= previousEnd)
+        .reduce((sum, exercise) => sum + (getWorkedWeight(exercise) ?? 0), 0)
+      return previousWeight > 0
+        ? `${(((workedWeight - previousWeight) / previousWeight) * 100).toLocaleString('ru-RU', { maximumFractionDigits: 1, signDisplay: 'always' })}%`
+        : '—'
+    })
     const plannedWorkedWeight = scheduledExercises
       .filter((exercise) => exercise.planned_on >= statisticsMonthStart && exercise.planned_on <= statisticsMonthEnd)
       .reduce((sum, exercise) => sum + (getWorkedWeight(exercise) ?? 0), 0)
@@ -516,6 +529,7 @@ export function DiaryView() {
       weightChange,
       weightMeasurements: monthWeightLogs.length,
       workedWeight,
+      workedWeightComparisons,
       plannedWorkedWeight,
       forecastWorkedWeight,
       previousMonthComparisons,
@@ -1730,16 +1744,17 @@ export function DiaryView() {
                       : 'Не запланировано'}
                 </p>
                 <p className="worked-weight diary-month-worked-weight">
-                  Общий выполненный вес за месяц: <strong>{formatWeight(monthSummary.workedWeight)} кг</strong>
+                  Всего вес за месяц: <strong>{formatWorkedWeight(monthSummary.workedWeight)}</strong>{' '}
+                  <span className="diary-month-forecast-comparison">({monthSummary.workedWeightComparisons.join(' / ')})</span>
                 </p>
                 {monthSummary.showMonthForecast && (
                   <>
                     <p className="worked-weight diary-month-worked-weight">
-                      Прогноз на {activeMonth.toLocaleDateString('ru-RU', { month: 'long' })}: <strong>{formatWeight(monthSummary.forecastWorkedWeight)} кг</strong>{' '}
+                      Прогноз на {activeMonth.toLocaleDateString('ru-RU', { month: 'long' })}: <strong>{formatWorkedWeight(monthSummary.forecastWorkedWeight)}</strong>{' '}
                       <span className="diary-month-forecast-comparison">({monthSummary.previousMonthComparisons.join(' / ')})</span>
                     </p>
                     <p className="worked-weight diary-month-worked-weight">
-                      Прогноз по плану: <strong>{formatWeight(monthSummary.plannedWorkedWeight)} кг</strong>{' '}
+                      Прогноз по плану: <strong>{formatWorkedWeight(monthSummary.plannedWorkedWeight)}</strong>{' '}
                       <span className="diary-month-forecast-comparison">({monthSummary.plannedMonthComparisons.join(' / ')})</span>
                     </p>
                   </>
@@ -1888,7 +1903,7 @@ export function DiaryView() {
                   </tr>
                   <tr>
                     <th scope="row">Вес выполненных тренировок</th>
-                    <td>{formatWeight(monthSummary.workedWeight)} кг</td>
+                    <td>{formatWorkedWeight(monthSummary.workedWeight)}</td>
                     <td>{formatCompletedExercises(monthSummary.completedExercises)}</td>
                   </tr>
                 </tbody>
@@ -2009,6 +2024,11 @@ function formatDaysCount(value: number) {
 
 function formatWeight(value: number) {
   return Number(value).toLocaleString('ru-RU', { maximumFractionDigits: 1 })
+}
+
+function formatWorkedWeight(value: number) {
+  if (value > 999) return `${Number(value / 1000).toLocaleString('ru-RU', { maximumFractionDigits: 2 })} т`
+  return `${formatWeight(value)} кг`
 }
 
 function formatSignedWeightChange(first: number | undefined, last: number | undefined) {
