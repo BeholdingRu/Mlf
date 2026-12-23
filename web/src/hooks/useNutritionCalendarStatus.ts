@@ -8,13 +8,16 @@ import { getCountedNutritionByDate } from '../lib/diary-nutrition'
 export function useNutritionCalendarStatus(statisticsMonthStart: string, statisticsMonthEnd: string) {
   const { tasks, completions, profile, foodHistoryLogs, excludedNutritionDates, getCalorieNormOnDate } = useData()
   const actualToday = isoDateInTimeZone(profile?.time_zone)
+  const nutritionFoodDates = useMemo(() => profile?.weight_enabled
+    ? new Set(foodHistoryLogs.map((log) => log.logged_on)) : undefined,
+  [foodHistoryLogs, profile?.weight_enabled])
   const datesWithMissedTasks = useMemo(
     () => new Set(
       tasks
         .filter(isNutritionTask)
-        .flatMap((task) => getRegularTaskProgress(task, completions, actualToday, profile?.time_zone, excludedNutritionDates).missedDates),
+        .flatMap((task) => getRegularTaskProgress(task, completions, actualToday, profile?.time_zone, excludedNutritionDates, nutritionFoodDates).missedDates),
     ),
-    [actualToday, completions, excludedNutritionDates, profile?.time_zone, tasks],
+    [actualToday, completions, excludedNutritionDates, nutritionFoodDates, profile?.time_zone, tasks],
   )
   const [datesWithModerateCalorieOverrun, setDatesWithModerateCalorieOverrun] = useState<Set<string>>(
     () => new Set(),

@@ -842,7 +842,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         )
 
         if (totalCalories <= dailyCaloriesNorm * 1.5) {
-          const progressNeutral = totalCalories > dailyCaloriesNorm
+          const progressNeutral = dayFoodLogs.length === 0 || totalCalories > dailyCaloriesNorm
           const results = await Promise.all(
             nutritionTasks.map((task) =>
               client

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useEffect } from 'react'
+import { lazy, Suspense, useState, useEffect, useMemo } from 'react'
 import { Sidebar } from '../components/Sidebar'
 import { LazySectionBoundary } from '../components/LazySectionBoundary'
 import { useData } from '../hooks/useData'
@@ -53,7 +53,10 @@ function getSavedCabinetTab(): CabinetTab {
 }
 
 export function CabinetPage() {
-  const { adminMode, loading, error, profile, tasks, completions, excludedNutritionDates, scheduledExercises } = useData()
+  const { adminMode, loading, error, profile, tasks, completions, excludedNutritionDates, foodHistoryLogs, scheduledExercises } = useData()
+  const nutritionFoodDates = useMemo(() => profile?.weight_enabled
+    ? new Set(foodHistoryLogs.map((log) => log.logged_on)) : undefined,
+  [foodHistoryLogs, profile?.weight_enabled])
   const viewport = useViewport()
   const [tab, setTab] = useState<CabinetTab>(getSavedCabinetTab)
   const [mountedTabs, setMountedTabs] = useState<Set<CabinetTab>>(() => new Set([tab]))
@@ -72,7 +75,7 @@ export function CabinetPage() {
       || (isNutritionTask(task) && (profile?.weight_enabled || excludedNutritionDates.has(taskToday)))
     const habitFormed = task.countdown_enabled
       ? getCountdownTaskProgress(task, completions, taskToday, profile?.time_zone).finished
-      : getRegularTaskProgressDays(task, completions, taskToday, profile?.time_zone, excludedNutritionDates) >= task.habit_days
+      : getRegularTaskProgressDays(task, completions, taskToday, profile?.time_zone, excludedNutritionDates, nutritionFoodDates) >= task.habit_days
     const completedToday = completions.some(
       (completion) => completion.task_id === task.id && completion.completed_on === taskToday,
     )

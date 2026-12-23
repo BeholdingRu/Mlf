@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { HabitBar } from './HabitBar'
 import { InfoPopover } from './InfoPopover'
 import { useData } from '../hooks/useData'
@@ -102,6 +102,7 @@ export function DailyTasks({ onContinueBibleReading }: { onContinueBibleReading?
     tasks,
     taskSeparators,
     completions,
+    foodHistoryLogs,
     excludedNutritionDates,
     completeToday,
     profile,
@@ -117,6 +118,9 @@ export function DailyTasks({ onContinueBibleReading }: { onContinueBibleReading?
     adminMode,
     bibleChaptersReadToday,
   } = useData()
+  const nutritionFoodDates = useMemo(() => profile?.weight_enabled
+    ? new Set(foodHistoryLogs.map((log) => log.logged_on)) : undefined,
+  [foodHistoryLogs, profile?.weight_enabled])
   const [taskSettingsDraft] = useState<TaskSettingsDraft | null>(getSavedTaskSettingsDraft)
   const [subTab, setSubTab] = useState<DailyTasksSubTab>(getSavedDailyTasksSubTab)
   const [taskOrderBusy, setTaskOrderBusy] = useState(false)
@@ -715,7 +719,7 @@ export function DailyTasks({ onContinueBibleReading }: { onContinueBibleReading?
               )
               const nutritionTask = isNutritionTask(task)
               const nutritionFailed = nutritionTask && excludedNutritionDates.has(taskToday)
-              const doneToday = !nutritionFailed && completions.some(
+              const doneToday = !nutritionFailed && !(nutritionTask && nutritionFoodDates && !nutritionFoodDates.has(taskToday)) && completions.some(
                 (c) => c.task_id === task.id
                   && c.completed_on === taskToday
                   && c.progress_neutral !== true,
@@ -724,7 +728,7 @@ export function DailyTasks({ onContinueBibleReading }: { onContinueBibleReading?
                 ? getCountdownTaskProgress(task, completions, testToday, profile?.time_zone)
                 : null
               const actualTotalDays = countdownProgress?.progressDays
-                ?? getRegularTaskProgressDays(task, completions, taskToday, profile?.time_zone, excludedNutritionDates)
+                ?? getRegularTaskProgressDays(task, completions, taskToday, profile?.time_zone, excludedNutritionDates, nutritionFoodDates)
               const totalDays = adminMode && !task.withdrawal_syndrome && !task.countdown_enabled && !nutritionTask
                 ? getVirtualCompletionDays(task.created_at, testToday)
                 : actualTotalDays

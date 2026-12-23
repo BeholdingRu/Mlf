@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { HabitBar } from './HabitBar'
 import { WeightChart } from './WeightChart'
 import { useData } from '../hooks/useData'
@@ -50,7 +50,10 @@ function getSavedWeightChartWeekday(): WeightChartWeekday {
 }
 
 export function StatsView() {
-  const { tasks, completions, excludedNutritionDates, weightLogs, profile, saveWeightSettings, saveDesiredWeight, adminMode } = useData()
+  const { tasks, completions, excludedNutritionDates, foodHistoryLogs, weightLogs, profile, saveWeightSettings, saveDesiredWeight, adminMode } = useData()
+  const nutritionFoodDates = useMemo(() => profile?.weight_enabled
+    ? new Set(foodHistoryLogs.map((log) => log.logged_on)) : undefined,
+  [foodHistoryLogs, profile?.weight_enabled])
   const today = isoDateInTimeZone(profile?.time_zone)
   const [subTab, setSubTab] = useState<StatsSubTab>(getSavedStatsSubTab)
   const [target, setTarget] = useState(
@@ -272,6 +275,7 @@ export function StatsView() {
                           today,
                           profile?.time_zone,
                           excludedNutritionDates,
+                          nutritionFoodDates,
                         )
                       return (
                         <li key={task.id} className="task-row stat">

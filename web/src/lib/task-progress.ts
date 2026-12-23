@@ -9,11 +9,13 @@ export function getRegularTaskProgress(
   today = localISODate(),
   timeZone?: string | null,
   excludedNutritionDates?: ReadonlySet<string>,
+  nutritionFoodDates?: ReadonlySet<string>,
 ) {
   const createdOn = isoDateInTimeZone(timeZone, new Date(task.created_at))
   if (today < createdOn) return { progressDays: 0, successfulDays: 0, missedDays: 0, missedDates: [] as string[] }
 
-  const forcedMisses = excludedNutritionDates?.size && isNutritionTask(task) ? excludedNutritionDates : null
+  const nutritionTask = isNutritionTask(task)
+  const forcedMisses = excludedNutritionDates?.size && nutritionTask ? excludedNutritionDates : null
   const completedDates = new Set(
     completions
       .filter((completion) => (
@@ -59,7 +61,8 @@ export function getRegularTaskProgress(
     }
     // A formed habit stays frozen unless the user explicitly fails a nutrition day.
     // A reset overrides both a normal completion and a neutral one, including today.
-    const active = progressDays < task.habit_days && !neutralDates.has(date)
+    const emptyNutritionDay = nutritionTask && nutritionFoodDates !== undefined && !nutritionFoodDates.has(date)
+    const active = progressDays < task.habit_days && !neutralDates.has(date) && !emptyNutritionDay
     const marked = completedDates.has(date)
     const missed = invertedOnDate ? marked : !marked && date < today
     if (forcedMisses?.has(date) || (active && missed)) {
@@ -86,8 +89,9 @@ export function getRegularTaskProgressDays(
   today = localISODate(),
   timeZone?: string | null,
   excludedNutritionDates?: ReadonlySet<string>,
+  nutritionFoodDates?: ReadonlySet<string>,
 ) {
-  return getRegularTaskProgress(task, completions, today, timeZone, excludedNutritionDates).progressDays
+  return getRegularTaskProgress(task, completions, today, timeZone, excludedNutritionDates, nutritionFoodDates).progressDays
 }
 
 /**

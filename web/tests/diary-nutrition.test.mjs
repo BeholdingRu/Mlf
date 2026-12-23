@@ -51,6 +51,19 @@ const marked = (n, neutral = false) => ({ task_id: 'task', completed_on: day(n),
 const progress = (marks, excluded, today = 4, task = nutrition) =>
   getRegularTaskProgress(task, marks, day(today), 'Europe/Moscow', new Set(excluded.map(day)))
 
+test('empty nutrition days are neutral even with old success marks or missing marks; explicit resets still fail', () => {
+  const foodDates = new Set([day(1), day(4)])
+  const marks = [marked(1), marked(2), marked(4)]
+  const result = getRegularTaskProgress(nutrition, marks, day(5), 'Europe/Moscow', new Set(), foodDates)
+  assert.deepEqual(result, { progressDays: 2, successfulDays: 2, missedDays: 0, missedDates: [] })
+  const reset = getRegularTaskProgress(nutrition, marks, day(5), 'Europe/Moscow', new Set([day(3)]), foodDates)
+  assert.deepEqual(reset, { progressDays: 1, successfulDays: 2, missedDays: 1, missedDates: [day(3)] })
+  const withZeroCalorieFood = getRegularTaskProgress(nutrition, marks, day(5), 'Europe/Moscow', new Set(), new Set([day(1), day(3), day(4)]))
+  assert.deepEqual(withZeroCalorieFood.missedDates, [day(3)])
+  const manualTask = { ...nutrition, task_kind: null, title: 'Other' }
+  assert.deepEqual(getRegularTaskProgress(manualTask, marks, day(5), 'Europe/Moscow', new Set(), foodDates).missedDates, [day(3)])
+})
+
 test('one explicit failure overrides success, neutral or absence, with no extra midnight penalty', () => {
   for (const result of [[marked(3)], [marked(3, true)], []]) {
     const marks = [marked(1), marked(2), ...result]
