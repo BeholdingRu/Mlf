@@ -9,7 +9,7 @@ import {
   saveAdminTestDateTime,
   startAdminTestTime,
 } from '../lib/admin-test-time'
-import { isoDateInTimeZone, localISODate, parseISODate } from '../lib/dates'
+import { isoDateInTimeZone, localISODate, monthFirstWeekdayIndex, parseISODate } from '../lib/dates'
 import { getCalorieAdaptation } from '../lib/calorie-adaptation'
 import { useNutritionCalendarStatus } from '../hooks/useNutritionCalendarStatus'
 import { getCountedNutritionByDate, getDiaryNutritionPeriod } from '../lib/diary-nutrition'
@@ -432,6 +432,8 @@ export function DiaryView() {
     ? firstWeight + (statisticsTargets.weight7Days / 7) * weightPeriodStatistics.elapsedDays
     : null
   const daysInMonth = new Date(activeMonth.getFullYear(), activeMonth.getMonth() + 1, 0).getDate()
+  const firstWeekdayIndex = monthFirstWeekdayIndex(activeMonth.getFullYear(), activeMonth.getMonth())
+  const calendarWeekdays = WEEKDAYS.map((_, index) => WEEKDAYS[(firstWeekdayIndex + index) % WEEKDAYS.length])
   const monthDays = Array.from({ length: daysInMonth }, (_, index) => index + 1)
   const trailingCalendarCells = Array.from({ length: 42 - monthDays.length })
   const statisticsMonthStart = localISODate(new Date(activeMonth.getFullYear(), activeMonth.getMonth(), 1))
@@ -940,7 +942,7 @@ export function DiaryView() {
             </button>
           </div>
           <div className="calendar-grid" role="grid" aria-label="Календарь дневника">
-            {WEEKDAYS.map((weekday) => (
+            {calendarWeekdays.map((weekday) => (
               <span key={weekday} className="calendar-weekday">
                 {weekday}
               </span>

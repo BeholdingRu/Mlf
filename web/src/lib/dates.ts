@@ -5,6 +5,11 @@ export function localISODate(date = new Date()): string {
   return `${y}-${m}-${d}`
 }
 
+/** Index of the first day of a month, with Monday at index zero. */
+export function monthFirstWeekdayIndex(year: number, monthIndex: number): number {
+  return (new Date(year, monthIndex, 1).getDay() + 6) % 7
+}
+
 function dateTimePartsInTimeZone(date: Date, timeZone: string | null | undefined) {
   const selectedTimeZone = timeZone || 'Europe/Moscow'
   try {
