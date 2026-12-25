@@ -7,6 +7,7 @@ import type { BibleNavigationTarget } from '../lib/bible-books'
 import { BibleView } from './BibleView'
 import { BibleBookmarksView, BookmarkIcon } from './BibleBookmarksView'
 import { FluidSubtabIndicator } from './FluidSubtabIndicator'
+import { SabbathSchoolLessons, SABBATH_SCHOOL_LESSONS_URL } from './SabbathSchoolLessons'
 
 type PathSubTab = 'bible' | 'bookmarks' | 'sh' | 'shalom-school' | 'mindfulness-practicum'
 
@@ -15,7 +16,6 @@ const MINDFULNESS_NOTE_DRAFT_STORAGE_KEY = 'mlf:mindfulness-note-draft'
 const MINDFULNESS_NOTE_FULLSCREEN_STORAGE_KEY = 'mlf:mindfulness-note-fullscreen'
 const MINDFULNESS_NOTE_TITLE_MAX_LENGTH = 160
 const MINDFULNESS_NOTE_CONTENT_MAX_LENGTH = 7000
-const SABBATH_SCHOOL_LESSONS_URL = 'https://esd.adventist.org/library/periodicals/sabbath-school/adult-sabbath-school/'
 
 type MindfulnessNoteDraft = {
   title: string
@@ -443,7 +443,7 @@ export function PathView({ bibleNavigationRequest }: { bibleNavigationRequest?: 
             <h2>Субботняя Школа</h2>
             <p className="path-sh-description">
               <a
-                href="https://esd.adventist.org/library/periodicals/sabbath-school/adult-sabbath-school/"
+                href={SABBATH_SCHOOL_LESSONS_URL}
                 onClick={handleSabbathSchoolWebsiteClick}
               >
                 Ссылка на уроки
@@ -737,10 +737,7 @@ export function PathView({ bibleNavigationRequest }: { bibleNavigationRequest?: 
         </section>
       ) : null}
       {sabbathSchoolLessonsOpen && (
-        <section className="sabbath-school-embedded-lessons" aria-label="Уроки Субботней школы">
-          <div className="sabbath-school-embedded-lessons-heading"><strong>Уроки Субботней школы</strong><button type="button" className="sabbath-school-link-cancel" onClick={() => setSabbathSchoolLessonsOpen(false)}>Закрыть</button></div>
-          <iframe title="Уроки Субботней школы" src={SABBATH_SCHOOL_LESSONS_URL} loading="lazy" />
-        </section>
+        <SabbathSchoolLessons onClose={() => setSabbathSchoolLessonsOpen(false)} />
       )}
       {false && sabbathSchoolLinkDialogOpen && (
         <div className="modal-backdrop" role="presentation" onClick={() => setSabbathSchoolLinkDialogOpen(false)}>

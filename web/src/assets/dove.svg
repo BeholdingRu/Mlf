@@ -1,0 +1,118 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 1280" width="1280" height="1280" role="img" aria-labelledby="dove-title">
+  <title id="dove-title">Белый голубь с оливковой веточкой</title>
+  <defs>
+    <linearGradient id="dove-rim" x1="0" y1="0" x2=".2" y2="1">
+      <stop stop-color="#6e89b3"/><stop offset="1" stop-color="#4870ac"/>
+    </linearGradient>
+    <linearGradient id="dove-far" x1=".7" y1="0" x2=".4" y2="1">
+      <stop stop-color="#e4edff"/><stop offset=".58" stop-color="#aec7f7"/><stop offset="1" stop-color="#7c9fe1"/>
+    </linearGradient>
+    <linearGradient id="dove-far-tip" x1=".20" y1=".1" x2=".95" y2=".84">
+      <stop offset=".4" stop-color="#6892e4" stop-opacity="0"/><stop offset="1" stop-color="#6387ca"/>
+    </linearGradient>
+    <linearGradient id="dove-edge" gradientUnits="userSpaceOnUse" x1="272" y1="715" x2="397" y2="656">
+      <stop stop-color="#94b7ef"/><stop offset="1" stop-color="#cfdef7" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="dove-breast" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="matrix(332 378 -303 255 552 666)">
+      <stop offset=".32" stop-color="#fff"/><stop offset=".65" stop-color="#f6f9ff"/><stop offset=".86" stop-color="#d9e6fd"/><stop offset="1" stop-color="#adc7f3"/>
+    </radialGradient>
+    <radialGradient id="dove-face" gradientUnits="userSpaceOnUse" cx="326" cy="513" r="157">
+      <stop offset=".43" stop-color="#fff"/><stop offset=".76" stop-color="#f8faff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="dove-under" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="matrix(215 145 -79 118 685 819)">
+      <stop offset=".16" stop-color="#597fcc"/><stop offset=".58" stop-color="#9bb6ec" stop-opacity=".73"/><stop offset="1" stop-color="#c5d6fa" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="dove-tail" gradientUnits="userSpaceOnUse" x1="673" y1="932" x2="835" y2="1077">
+      <stop stop-color="#eef5ff" stop-opacity="0"/><stop offset=".57" stop-color="#f8faff"/><stop offset="1" stop-color="#dae7fc"/>
+    </linearGradient>
+    <linearGradient id="dove-fan" gradientUnits="userSpaceOnUse" x1="893" y1="898" x2="870" y2="1001">
+      <stop stop-color="#fff" stop-opacity="0"/><stop offset=".36" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#a1beef"/>
+    </linearGradient>
+    <linearGradient id="dove-t2" xlink:href="#dove-fan" x1="905" y1="996" x2="859" y2="1078"/>
+    <linearGradient id="dove-t3" xlink:href="#dove-fan" x1="866" y1="1055" x2="794" y2="1128"/>
+    <linearGradient id="dove-t4" xlink:href="#dove-fan" x1="801" y1="1083" x2="720" y2="1126"/>
+    <linearGradient id="dove-t5" xlink:href="#dove-fan" x1="709" y1="1058" x2="638" y2="1088"/>
+    <linearGradient id="dove-wing" gradientUnits="userSpaceOnUse" x1="523" y1="726" x2="650" y2="580">
+      <stop stop-color="#fff" stop-opacity="0"/><stop offset=".4" stop-color="#fff"/><stop offset=".92" stop-color="#fff"/>
+    </linearGradient>
+    <linearGradient id="dove-f1" gradientUnits="userSpaceOnUse" x1="913" y1="364" x2="1001" y2="461">
+      <stop stop-color="#fff" stop-opacity="0"/><stop offset=".82" stop-color="#dce8fd"/><stop offset="1" stop-color="#a9c5f8"/>
+    </linearGradient>
+    <linearGradient id="dove-f2" gradientUnits="userSpaceOnUse" x1="934" y1="463" x2="986" y2="576">
+      <stop stop-color="#fff" stop-opacity="0"/><stop offset=".77" stop-color="#dce8fc"/><stop offset="1" stop-color="#afc7f7"/>
+    </linearGradient>
+    <linearGradient id="dove-f3" gradientUnits="userSpaceOnUse" x1="931" y1="546" x2="955" y2="710">
+      <stop stop-color="#fff" stop-opacity="0"/><stop offset=".33" stop-color="#f8fbff"/><stop offset=".8" stop-color="#d6e5ff"/><stop offset="1" stop-color="#a8c3f6"/>
+    </linearGradient>
+    <linearGradient id="dove-f4" gradientUnits="userSpaceOnUse" x1="904" y1="656" x2="866" y2="806">
+      <stop stop-color="#fff" stop-opacity="0"/><stop offset=".42" stop-color="#f3f8ff"/><stop offset="1" stop-color="#b2ccfb"/>
+    </linearGradient>
+    <linearGradient id="dove-f5" gradientUnits="userSpaceOnUse" x1="658" y1="743" x2="682" y2="882">
+      <stop stop-color="#fff" stop-opacity="0"/><stop offset=".48" stop-color="#eaf3ff"/><stop offset="1" stop-color="#a8c3f4"/>
+    </linearGradient>
+    <linearGradient id="dove-f6" xlink:href="#dove-f5" x1="572" y1="753" x2="538" y2="842"/>
+    <radialGradient id="dove-coverts" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="matrix(188 -111 47 76 648 697)">
+      <stop stop-color="#d2e1fd"/><stop offset="1" stop-color="#dae7ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="dove-iris" cx=".54" cy="1" r=".92">
+      <stop stop-color="#264775"/><stop offset="1" stop-color="#0b1325"/>
+    </radialGradient>
+    <linearGradient id="dove-bill" x1=".5" y1="0" x2=".53" y2="1">
+      <stop stop-color="#ffdf4e"/><stop offset=".65" stop-color="#ffb310"/><stop offset="1" stop-color="#f29308"/>
+    </linearGradient>
+    <linearGradient id="dove-leaf" x1=".22" y1=".14" x2=".71" y2=".91">
+      <stop stop-color="#b5e72a"/><stop offset=".56" stop-color="#7bc009"/><stop offset="1" stop-color="#409308"/>
+    </linearGradient>
+    <path id="dove-bird" d="M225 520 C261 432 357 403 428 483 C471 532 458 584 529 621 Q687 589 713 853 C790 968 878 902 979 910 C1075 917 1048 1013 971 1012 C1057 1051 1019 1140 913 1095 C984 1161 907 1210 828 1144 C863 1214 781 1210 745 1158 C724 1198 676 1168 658 1099 C636 1029 635 1033 592 1027 C462 1014 338 935 298 821 C256 697 311 644 240 573 Q214 549 225 520Z"/>
+    <path id="dove-primary" d="M438 692 C534 638 543 598 620 545 C754 456 770 481 911 321 C994 227 1073 81 1124 114 C1169 143 1155 255 1076 350 C1165 288 1219 278 1219 346 C1219 401 1165 471 1095 514 C1189 480 1225 523 1166 596 C1125 647 1051 680 989 688 C1066 691 1086 726 1034 766 C972 815 878 825 805 789 C931 846 810 904 714 854 C701 892 599 875 552 782 C520 750 476 737 438 692Z"/>
+    <g id="dove-sprig">
+      <path d="M0 0 C-35 -51 -60 -108 0 -169 C56 -115 39 -44 0 0Z" fill="url(#dove-leaf)" stroke="#4c9104" stroke-width="9"/>
+      <path d="M0 -4 Q12 -105 0 -162 C48 -109 36 -52 0 -4Z" fill="#418500" opacity=".23"/>
+    </g>
+  </defs>
+  <g transform="translate(15 -9)" stroke-linejoin="round" stroke-linecap="round">
+    <g id="dove-back-wing">
+      <path d="M437 530 C445 423 492 386 554 162 C584 52 665 108 645 239 C716 136 759 228 700 345 C796 245 821 379 723 486 L528 653Z" fill="url(#dove-far)" stroke="url(#dove-rim)" stroke-width="16"/>
+      <path d="M591 115 C628 94 650 155 637 238 Q581 344 462 445 Q507 222 591 115Z M682 206 C719 176 752 260 694 341 Q608 430 507 486 Q570 299 682 206Z" fill="url(#dove-far-tip)" opacity=".65"/>
+    </g>
+    <g id="dove-body">
+      <use xlink:href="#dove-bird" fill="url(#dove-breast)"/>
+      <use xlink:href="#dove-bird" fill="url(#dove-edge)"/>
+      <use xlink:href="#dove-bird" fill="url(#dove-face)"/>
+      <path d="M592 1027 Q632 1029 658 1099 C676 1168 724 1198 745 1158 C781 1210 863 1214 828 1144 C907 1210 984 1161 913 1095 C1019 1140 1057 1051 971 1012 C1048 1013 1075 917 979 910 C878 902 790 968 713 853 Q677 930 592 1027Z" fill="url(#dove-tail)"/>
+      <path d="M750 925 Q958 910 979 910 C1075 917 1048 1013 971 1012 Q826 966 750 925Z" fill="url(#dove-fan)"/>
+      <path d="M743 937 Q834 970 971 1012 C1057 1051 1019 1140 913 1095 Q781 1016 743 937Z" fill="url(#dove-t2)"/>
+      <path d="M698 943 Q798 1028 913 1095 C984 1161 907 1210 828 1144 Q755 1058 698 943Z" fill="url(#dove-t3)"/>
+      <path d="M666 976 Q734 1032 828 1144 C863 1214 781 1210 745 1158 Q702 1043 666 976Z" fill="url(#dove-t4)"/>
+      <path d="M612 1029 Q674 1008 695 1042 L745 1158 C724 1198 676 1168 658 1099 Q635 1025 612 1029Z" fill="url(#dove-t5)"/>
+      <use xlink:href="#dove-bird" fill="url(#dove-under)" stroke="url(#dove-rim)" stroke-width="16"/>
+    </g>
+    <g id="dove-front-wing">
+      <use xlink:href="#dove-primary" fill="url(#dove-wing)"/>
+      <path d="M743 473 C779 450 828 416 911 321 C994 227 1073 81 1124 114 C1169 143 1155 255 1076 350 Q889 465 713 524Z" fill="url(#dove-f1)"/>
+      <path d="M713 524 Q889 465 1076 350 C1165 288 1219 278 1219 346 C1219 401 1165 471 1095 514 Q883 581 654 602Z" fill="url(#dove-f2)"/>
+      <path d="M654 602 Q883 581 1095 514 C1189 480 1225 523 1166 596 C1125 647 1051 680 989 688 Q819 705 654 646Z" fill="url(#dove-f3)"/>
+      <path d="M654 646 Q819 705 989 688 C1066 691 1086 726 1034 766 C972 815 878 825 805 789 Q704 742 654 686Z" fill="url(#dove-f4)"/>
+      <path d="M654 686 Q704 742 805 789 C931 846 810 904 714 854 Q642 806 593 749Z" fill="url(#dove-f5)"/>
+      <path d="M549 704 Q639 809 714 854 C701 892 599 875 552 782 Q517 735 549 704Z" fill="url(#dove-f6)"/>
+      <ellipse cx="643" cy="700" rx="310" ry="172" transform="rotate(-30 643 700)" fill="url(#dove-coverts)"/>
+      <path d="M438 692 C534 638 543 598 620 545 C754 456 770 481 911 321 C994 227 1073 81 1124 114 C1169 143 1155 255 1076 350 C1165 288 1219 278 1219 346 C1219 401 1165 471 1095 514 C1189 480 1225 523 1166 596 C1125 647 1051 680 989 688 C1066 691 1086 726 1034 766 C972 815 878 825 805 789 C931 846 810 904 714 854 C701 892 599 875 552 782" fill="none" stroke="url(#dove-rim)" stroke-width="15"/>
+    </g>
+    <g id="dove-olive">
+      <path d="M223 600 C221 543 167 516 146 461 Q111 373 147 292" fill="none" stroke="#408108" stroke-width="24"/>
+      <path d="M223 600 C221 543 167 516 146 461 Q111 373 147 292" fill="none" stroke="#79b40b" stroke-width="11"/>
+      <use xlink:href="#dove-sprig" transform="translate(146 293) rotate(-2)"/>
+      <use xlink:href="#dove-sprig" transform="translate(144 302) rotate(47) scale(1 .97)"/>
+      <use xlink:href="#dove-sprig" transform="translate(131 380) rotate(-35) scale(1 .87)"/>
+      <use xlink:href="#dove-sprig" transform="translate(136 423) rotate(51) scale(1 1.01)"/>
+      <use xlink:href="#dove-sprig" transform="translate(151 477) rotate(-60) scale(.93 .84)"/>
+    </g>
+    <g id="dove-profile">
+      <path d="M174 527 C221 537 207 568 239 558 Q263 547 257 519Z" fill="#df7900" stroke="#b65d06" stroke-width="10"/>
+      <path d="M171 527 C207 482 258 476 258 527 Q230 541 171 527Z" fill="url(#dove-bill)" stroke="#c27200" stroke-width="10"/>
+      <path d="M198 516 Q224 494 243 507 Q228 505 198 516" fill="#fff3ac"/>
+      <path d="M291 527 C285 493 310 472 331 479 C352 485 358 512 345 532 Q318 519 291 527Z" fill="url(#dove-iris)"/>
+      <circle cx="318" cy="495" r="10.5" fill="#fff"/>
+    </g>
+  </g>
+</svg>

@@ -11738,6 +11738,103 @@ button.meal-menu-plan-group-marker.inactive:disabled {
   background: #fff;
 }
 
+.task-row > .sabbath-school-embedded-lessons {
+  grid-column: 1 / -1;
+  min-width: 0;
+  width: 100%;
+}
+
+.sabbath-school-task-button {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--moss);
+  font-size: 1em;
+  font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.sabbath-school-task-button:hover,
+.sabbath-school-task-button[aria-expanded='true'] {
+  background: transparent;
+  color: var(--moss);
+}
+
+.sabbath-school-task-button img {
+  display: block;
+  width: 1.35em;
+  height: 1.35em;
+}
+
+.sabbath-school-task-button:focus-visible {
+  outline: 2px solid var(--moss);
+  outline-offset: 2px;
+}
+
+.bible-verse-task-button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 1em;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.bible-verse-task-button:focus-visible {
+  outline: 2px solid var(--moss);
+  outline-offset: 2px;
+}
+
+.bible-verse-task-button img {
+  display: block;
+  width: 1.35em;
+  height: 1.35em;
+}
+
+.bible-task-modal-overlay {
+  z-index: 1100;
+}
+
+.modal-content.bible-task-modal {
+  width: 100%;
+  max-width: 1200px;
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+}
+
+.bible-task-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.bible-task-modal-head h2 {
+  margin: 0;
+}
+
+@media (max-width: 768px) {
+  .bible-task-modal .bible-view.chapter-reading {
+    height: auto;
+  }
+
+  .bible-task-modal .bible-view.chapter-reading .bible-reader {
+    position: static;
+    height: auto;
+    overflow: visible;
+    padding: 0;
+  }
+}
+
 .bible-embedded-translation {
   margin: .75rem 0;
   border: 1px solid var(--line);

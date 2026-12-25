@@ -13,8 +13,12 @@ import {
 } from '../lib/task-progress'
 import { getWithdrawalPhase } from '../lib/withdrawal-phase'
 import { formatWithdrawalHistory } from '../lib/withdrawal-history'
-import { isBibleReadingTask } from '../lib/bible-books'
+import { isBibleReadingTask, isBibleVerseTaskTitle } from '../lib/bible-books'
 import { isSabbathSchoolTask } from '../lib/sabbath-school-task'
+import { SabbathSchoolLessons } from './SabbathSchoolLessons'
+import doveIcon from '../assets/dove.svg'
+import bibleIcon from '../assets/bible.svg'
+import { BibleView } from './BibleView'
 import {
   applyDailyTaskOrder,
   compareRegularTasksForDisplay,
@@ -98,6 +102,8 @@ function getSavedTaskSettingsDraft(): TaskSettingsDraft | null {
 }
 
 export function DailyTasks({ onContinueBibleReading }: { onContinueBibleReading?: () => void }) {
+  const [sabbathSchoolLessonsTaskId, setSabbathSchoolLessonsTaskId] = useState<string | null>(null)
+  const [bibleVerseModalOpen, setBibleVerseModalOpen] = useState(false)
   const {
     tasks,
     taskSeparators,
@@ -118,6 +124,14 @@ export function DailyTasks({ onContinueBibleReading }: { onContinueBibleReading?
     adminMode,
     bibleChaptersReadToday,
   } = useData()
+  useEffect(() => {
+    if (!bibleVerseModalOpen) return
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setBibleVerseModalOpen(false)
+    }
+    window.addEventListener('keydown', handleEscape)
+    return () => window.removeEventListener('keydown', handleEscape)
+  }, [bibleVerseModalOpen])
   const nutritionFoodDates = useMemo(() => profile?.weight_enabled
     ? new Set(foodHistoryLogs.map((log) => log.logged_on)) : undefined,
   [foodHistoryLogs, profile?.weight_enabled])
@@ -806,6 +820,24 @@ export function DailyTasks({ onContinueBibleReading }: { onContinueBibleReading?
                   <div className="task-body">
                     <div className="task-title-line">
                       <strong>{task.title}</strong>
+                      {isBibleVerseTaskTitle(task.title) && (
+                        <button type="button" className="bible-verse-task-button" onClick={() => setBibleVerseModalOpen(true)} aria-label="Открыть Библию" title="Открыть Библию">
+                          <img src={bibleIcon} alt="" aria-hidden="true" />
+                        </button>
+                      )}
+                      {isSabbathSchoolTask(task) && (
+                        <button
+                          type="button"
+                          className="sabbath-school-task-button"
+                          aria-label="Открыть уроки Субботней школы"
+                          title="Открыть уроки Субботней школы"
+                          aria-expanded={sabbathSchoolLessonsTaskId === task.id}
+                          aria-controls={sabbathSchoolLessonsTaskId === task.id ? `sabbath-school-lessons-${task.id}` : undefined}
+                          onClick={() => setSabbathSchoolLessonsTaskId((current) => current === task.id ? null : task.id)}
+                        >
+                          <img src={doveIcon} alt="" aria-hidden="true" />
+                        </button>
+                      )}
                       {isBibleReadingTask(task) && onContinueBibleReading && (
                         <button
                           type="button"
@@ -869,6 +901,9 @@ export function DailyTasks({ onContinueBibleReading }: { onContinueBibleReading?
                     phaseInfo={withdrawalPhase ? formatWithdrawalHistory(task, testToday, profile?.time_zone) : undefined}
                     hideTrack={withdrawalPhase?.clean}
                   />
+                  {sabbathSchoolLessonsTaskId === task.id && isSabbathSchoolTask(task) && (
+                    <SabbathSchoolLessons id={`sabbath-school-lessons-${task.id}`} onClose={() => setSabbathSchoolLessonsTaskId(null)} />
+                  )}
                   {task.inverted_logic && invertedConfirmationTaskId === task.id && !doneToday && (
                     <div
                       className="modal-overlay"
@@ -1407,6 +1442,17 @@ export function DailyTasks({ onContinueBibleReading }: { onContinueBibleReading?
           onClose={() => setSeparatorAppearanceId(null)}
           onSave={(style) => saveTaskSeparatorStyle(appearanceSeparator.id, style)}
         />
+      )}
+      {bibleVerseModalOpen && (
+        <div className="modal-overlay bible-task-modal-overlay" onClick={() => setBibleVerseModalOpen(false)}>
+          <section className="modal-content bible-task-modal" role="dialog" aria-modal="true" aria-label="Библия" onClick={(event) => event.stopPropagation()}>
+            <div className="bible-task-modal-head">
+              <h2>Библия</h2>
+              <button type="button" className="icon-close" aria-label="Закрыть Библию" onClick={() => setBibleVerseModalOpen(false)} autoFocus>×</button>
+            </div>
+            <BibleView />
+          </section>
+        </div>
       )}
     </section>
   )

@@ -48,6 +48,12 @@ export const BIBLE_READING_TASK_PREFIX = 'Чтение Библии'
 export const BIBLE_READING_TASK_TITLE = BIBLE_READING_TASK_PREFIX
 
 const BIBLE_READING_TASK_TITLE_PATTERN = /^(?:чтение\s+библии|чтение\s+бибили)(?:$|\s|:|—|-)/iu
+const BIBLE_VERSE_TASK_WORD = /(?:^|[^\p{L}\p{N}_])стих(?:а|у|ом|е|и|ов|ам|ами|ах)?(?=$|[^\p{L}\p{N}_])/iu
+const BIBLE_VERSE_BIBLE_WORD = /(?:^|[^\p{L}\p{N}_])библ(?:и(?:я|и|ю|ей|ею|е)|ейск(?:ий|ая|ое|ие|ого|ой|ому|им|их|ими|ую|ом))(?=$|[^\p{L}\p{N}_])/iu
+
+export function isBibleVerseTaskTitle(title: string) {
+  return BIBLE_VERSE_TASK_WORD.test(title) && BIBLE_VERSE_BIBLE_WORD.test(title)
+}
 const BIBLE_READING_TASK_SUFFIX_PATTERN = /^(?:чтение\s+библии|чтение\s+бибили)(?:\s*(?::|—|-)\s*|\s+)(.*)$/iu
 
 export function getNextBibleLocation(bookOrder: number | null | undefined, chapter: number | null | undefined) {

@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-14 -14 1280 1280" width="1280" height="1280" role="img" aria-labelledby="bible-title">
+  <title id="bible-title">Раскрытая Библия с золотым крестом и синим пламенем</title>
+  <defs>
+    <linearGradient id="bible-flame-two-tone" gradientUnits="userSpaceOnUse" x1="0" y1="37" x2="0" y2="968">
+      <stop offset="0" stop-color="#fff5b0"/>
+      <stop offset=".50" stop-color="#efad26"/>
+      <stop offset=".66" stop-color="#b5a16b"/>
+      <stop offset=".80" stop-color="#4ca6dc"/>
+      <stop offset="1" stop-color="#0475ef"/>
+    </linearGradient>
+    <radialGradient id="bible-sky" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="matrix(354 -223 95 158 665 235)">
+      <stop stop-color="#fff5b0"/><stop offset=".32" stop-color="#ffdf62"/><stop offset=".76" stop-color="#f5b52c"/><stop offset="1" stop-color="#d88a16"/>
+    </radialGradient>
+    <radialGradient id="bible-azure" xlink:href="#bible-sky" gradientTransform="matrix(312 -156 68 136 662 357)"/>
+    <radialGradient id="bible-cobalt" xlink:href="#bible-sky" gradientTransform="matrix(417 -200 78 149 635 478)"/>
+    <radialGradient id="bible-blue1" xlink:href="#bible-sky" gradientTransform="matrix(243 -137 75 110 975 541)"/>
+    <radialGradient id="bible-blue2" xlink:href="#bible-sky" gradientTransform="matrix(225 -120 54 102 982 644)"/>
+    <radialGradient id="bible-blue3" xlink:href="#bible-sky" gradientTransform="matrix(235 -101 52 114 985 734)"/>
+    <linearGradient id="bible-blue-edge" x2=".28" y2="1">
+      <stop stop-color="#c98219"/><stop offset=".42" stop-color="#e1a025"/><stop offset="1" stop-color="#0847ac"/>
+    </linearGradient>
+    <radialGradient id="bible-gold" gradientUnits="userSpaceOnUse" cx="626" cy="713" r="342">
+      <stop stop-color="#fff782"/><stop offset=".32" stop-color="#ffdb24"/><stop offset=".62" stop-color="#ffb400"/><stop offset="1" stop-color="#f99605"/>
+    </radialGradient>
+    <linearGradient id="bible-gold-edge" x2="0" y2="1">
+      <stop stop-color="#ffe76c"/><stop offset=".28" stop-color="#ffa50d"/><stop offset=".37" stop-color="#d87000"/><stop offset="1" stop-color="#ea8703"/>
+    </linearGradient>
+    <linearGradient id="bible-binding" x2="0" y2="1">
+      <stop stop-color="#286bcb"/><stop offset=".4" stop-color="#0036a2"/><stop offset=".7" stop-color="#0043b4"/><stop offset=".83" stop-color="#148fff"/><stop offset=".9" stop-color="#005dd0"/><stop offset="1" stop-color="#073282"/>
+    </linearGradient>
+    <linearGradient id="bible-block" x2="0" y2="1">
+      <stop offset=".62" stop-color="#396dc8"/><stop offset=".88" stop-color="#bad7ff"/><stop offset="1" stop-color="#507ed8"/>
+    </linearGradient>
+    <radialGradient id="bible-leaves" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="matrix(451 -35 19 118 360 1210)">
+      <stop stop-color="white"/><stop offset=".65" stop-color="#dcecff"/><stop offset="1" stop-color="#769eee"/>
+    </radialGradient>
+    <radialGradient id="bible-paper" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="matrix(309 -20 16 269 349 1038)">
+      <stop stop-color="#fff"/><stop offset=".41" stop-color="#fafcff"/><stop offset=".81" stop-color="#dfeaff"/><stop offset="1" stop-color="#aac6f6"/>
+    </radialGradient>
+  </defs>
+  <g id="bible-flame" stroke="url(#bible-blue-edge)" stroke-width="8" stroke-linejoin="round">
+    <path fill="url(#bible-flame-two-tone)" d="M187 651C244 469 397 378 564 291S839 130 848 37C886 205 716 299 544 371S254 527 187 651Z"/>
+    <path fill="url(#bible-flame-two-tone)" d="M161 770C199 565 423 463 593 392C738 331 831 257 846 171C870 335 710 418 561 474C363 549 214 638 161 770Z"/>
+    <path fill="url(#bible-flame-two-tone)" d="M240 942C157 899 144 820 188 746C270 605 487 539 630 491C746 452 821 390 846 309C852 472 716 538 563 583C306 660 118 799 240 942Z"/>
+    <path fill="url(#bible-flame-two-tone)" d="M752 758C795 578 1061 580 1020 418C1146 615 839 617 752 758Z"/>
+    <path fill="url(#bible-flame-two-tone)" d="M684 902C734 681 1050 686 1057 526C1145 728 800 693 684 902Z"/>
+    <path fill="url(#bible-flame-two-tone)" d="M671 968C746 771 1085 785 1083 617C1165 868 769 771 671 968Z"/>
+  </g>
+  <g id="bible-cross" stroke-linejoin="round">
+    <path fill="url(#bible-gold-edge)" stroke="#ca6900" stroke-width="10" d="M578 562H674V683H818V773H674V1124L626 1194L578 1124V773H434V683H578Z"/>
+    <path fill="#fff394" d="M578 562H674L658 579H594ZM434 683H578L594 699H450ZM674 683H818L802 699H658Z"/>
+    <path fill="#de7700" d="M578 562L594 579V699L578 683ZM674 562V683L658 699V579ZM434 683L450 699V757L434 773ZM818 683L802 699V757L818 773Z"/>
+    <path fill="#c85a00" d="M434 773L450 757H594L578 773ZM658 757H802L818 773H674Z"/>
+    <path fill="url(#bible-gold)" d="M594 579H658V699H802V757H658V1125L626 1194L594 1125V757H450V699H594Z"/>
+    <path fill="none" stroke="#fff9bc" stroke-width="5" d="M450 756V699H594V579H658V699H802V756"/>
+  </g>
+  <g id="bible-book" stroke-linejoin="round">
+    <path fill="url(#bible-binding)" stroke="#073b89" stroke-width="13" d="M155 991Q135 991 122 1015L33 1174Q12 1216 65 1215C218 1212 511 1171 580 1210Q592 1218 606 1218H646Q660 1218 672 1210C741 1171 1034 1212 1187 1215Q1240 1216 1219 1174L1130 1015Q1117 991 1097 991H704L626 1196L548 991Z"/>
+    <g id="bible-pages">
+      <path fill="url(#bible-block)" stroke="#2357ac" stroke-width="9" d="M626 1197C548 1101 202 1189 54 1179L154 996L184 969L420 967Q535 988 626 1197Z"/>
+      <path fill="url(#bible-leaves)" stroke="#aacaff" stroke-width="5" d="M626 1193C542 1081 231 1166 69 1165L167 987L184 969L425 965Q545 985 626 1193Z"/>
+      <path fill="url(#bible-leaves)" stroke="#f4faff" stroke-width="5" d="M626 1192C531 1038 217 1151 79 1151L184 968L429 963Q549 980 626 1192Z"/>
+      <path fill="url(#bible-paper)" stroke="#6286c4" stroke-width="10" d="M626 1190C547 1002 213 1128 89 1140L184 968C287 953 368 913 473 942C563 967 614 1051 626 1190Z"/>
+      <path fill="none" stroke="#fff" stroke-width="8" d="M626 1190C547 1002 213 1128 89 1140"/>
+    </g>
+    <use xlink:href="#bible-pages" transform="translate(1252 0) scale(-1 1)"/>
+  </g>
+</svg>
