@@ -164,7 +164,7 @@ export function ExerciseStatistics({ exercises, from, to, periodLabel, onClose }
           {monthSummary.showMonthForecast && (
             <>
               <SummaryLabel text="Прогноз за месяц:" />
-              <strong>{formatWorkedWeight(monthSummary.forecastWorkedWeight)}</strong>
+              <strong>{monthSummary.forecastWorkedWeight === null ? '—' : formatWorkedWeight(monthSummary.forecastWorkedWeight)}</strong>
               <span>({monthSummary.previousMonthComparisons.join(' / ')})</span>
               <SummaryLabel text="Прогноз по плану:" />
               <strong>{formatWorkedWeight(monthSummary.plannedWorkedWeight)}</strong>

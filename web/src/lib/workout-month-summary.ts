@@ -16,9 +16,13 @@ export function getWorkoutMonthSummary(exercises: ScheduledExercise[], month: Da
   const workedWeight = sumMonth(0, true)
   const plannedWorkedWeight = sumMonth(0, false)
   const isCurrentMonth = now.getFullYear() === year && now.getMonth() === monthIndex
-  const showMonthForecast = isCurrentMonth && now.getDate() < daysInMonth
+  const isFutureMonth = new Date(year, monthIndex, 1) > new Date(now.getFullYear(), now.getMonth(), 1)
+  const hasPlannedExercises = exercises.some((exercise) => !exercise.completed
+    && exercise.planned_on >= localISODate(new Date(year, monthIndex, 1))
+    && exercise.planned_on <= localISODate(new Date(year, monthIndex + 1, 0)))
+  const showMonthForecast = (isCurrentMonth && now.getDate() < daysInMonth) || (isFutureMonth && hasPlannedExercises)
   const elapsedDays = isCurrentMonth ? now.getDate() : daysInMonth
-  const forecastWorkedWeight = workedWeight / elapsedDays * daysInMonth
+  const forecastWorkedWeight = isFutureMonth ? null : workedWeight / elapsedDays * daysInMonth
   const previousWeights = [1, 2, 3].map((offset) => sumMonth(-offset, true))
   const comparisons = (value: number) => previousWeights.map((previous) => previous > 0
     ? `${((value - previous) / previous * 100).toLocaleString('ru-RU', { maximumFractionDigits: 1, signDisplay: 'always' })}%`
@@ -26,7 +30,7 @@ export function getWorkoutMonthSummary(exercises: ScheduledExercise[], month: Da
   return {
     workedWeight, plannedWorkedWeight, forecastWorkedWeight, showMonthForecast,
     workedWeightComparisons: comparisons(workedWeight),
-    previousMonthComparisons: comparisons(forecastWorkedWeight),
+    previousMonthComparisons: forecastWorkedWeight === null ? ['—', '—', '—'] : comparisons(forecastWorkedWeight),
     plannedMonthComparisons: comparisons(plannedWorkedWeight),
   }
 }

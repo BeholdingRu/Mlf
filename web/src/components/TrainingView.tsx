@@ -66,10 +66,6 @@ const MONTHS = [
   'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
   'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь',
 ]
-const MONTHS_GENITIVE = [
-  'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
-  'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря',
-]
 const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 
 function DoubleVolumeIcon() {
@@ -285,8 +281,6 @@ export function TrainingView() {
   const exercises = selectedCategory
     ? savedExercises.filter((exercise) => exercise.category === selectedCategory)
     : []
-  const currentMonthStart = `${today.slice(0, 7)}-01`
-  const currentMonthIndex = Number(today.slice(5, 7)) - 1
   const todayExercises = scheduledExercises
     .filter((exercise) => exercise.planned_on === today)
     .sort((a, b) => a.sort_order - b.sort_order)
@@ -768,9 +762,9 @@ export function TrainingView() {
           {scheduleStatisticsOpen && (
             <ExerciseStatistics
               exercises={scheduledExercises}
-              from={currentMonthStart}
-              to={today}
-              periodLabel={`с 1 ${MONTHS_GENITIVE[currentMonthIndex]} по сегодня`}
+              from={localISODate(new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), 1))}
+              to={localISODate(new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + 1, 0))}
+              periodLabel={`${MONTHS[visibleMonth.getMonth()].toLocaleLowerCase('ru-RU')} ${visibleMonth.getFullYear()}`}
               onClose={() => setScheduleStatisticsOpen(false)}
             />
           )}

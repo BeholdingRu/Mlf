@@ -1694,7 +1694,7 @@ export function DiaryView() {
                 {monthSummary.showMonthForecast && (
                   <>
                     <p className="worked-weight diary-month-worked-weight">
-                      Прогноз на {activeMonth.toLocaleDateString('ru-RU', { month: 'long' })}: <strong>{formatWorkedWeight(monthSummary.forecastWorkedWeight)}</strong>{' '}
+                      Прогноз на {activeMonth.toLocaleDateString('ru-RU', { month: 'long' })}: <strong>{monthSummary.forecastWorkedWeight === null ? '—' : formatWorkedWeight(monthSummary.forecastWorkedWeight)}</strong>{' '}
                       <span className="diary-month-forecast-comparison">({monthSummary.previousMonthComparisons.join(' / ')})</span>
                     </p>
                     <p className="worked-weight diary-month-worked-weight">
