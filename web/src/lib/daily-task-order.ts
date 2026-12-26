@@ -1,5 +1,6 @@
-import { isBibleReadingTask } from './bible-books'
-import { isNutritionTask } from './nutrition-task'
+import { isBibleReadingTask } from './bible-books.ts'
+import { isNutritionTask } from './nutrition-task.ts'
+import { isTaskSeparator } from './task-separators.ts'
 import type { Task } from './types'
 
 export function applyDailyTaskOrder(tasks: Task[], taskIds: string[]): Task[] {
@@ -39,4 +40,18 @@ export function compareRegularTasksForDisplay(
     || first.sort_order - second.sort_order
     || first.created_at.localeCompare(second.created_at)
     || first.id.localeCompare(second.id)
+}
+
+export function getDisplayedRegularTasks(tasks: Task[], taskIds: string[], automaticNutritionEnabled: boolean): Task[] {
+  return applyDailyTaskOrder(
+    tasks.filter((task) => !task.withdrawal_syndrome)
+      .sort((first, second) => compareRegularTasksForDisplay(first, second, automaticNutritionEnabled)),
+    taskIds,
+  )
+}
+
+export function getPrimaryDailyTasks(tasks: Task[], separators: Task[], taskIds: string[], automaticNutritionEnabled: boolean): Task[] {
+  const displayed = getDisplayedRegularTasks([...tasks, ...separators], taskIds, automaticNutritionEnabled)
+  const firstSeparatorIndex = displayed.findIndex(isTaskSeparator)
+  return firstSeparatorIndex === -1 ? tasks : displayed.slice(0, firstSeparatorIndex)
 }

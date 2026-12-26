@@ -352,6 +352,13 @@
   color: var(--on-accent);
 }
 
+:root[data-interface-style='style-1'] .cabinet .schedule-activity-filter button[aria-pressed='true'] {
+  border-color: var(--retro-amber);
+  background: var(--retro-amber-fill);
+  color: var(--on-accent);
+  box-shadow: 1px 1px 0 var(--retro-black), inset 0 0 0 1px var(--retro-amber);
+}
+
 :root[data-interface-style='style-1'] .cabinet .meal-menu-day-plan-edit.active {
   background: var(--retro-amber-fill);
   color: var(--on-accent);

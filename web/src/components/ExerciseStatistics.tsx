@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import type { ScheduledExercise } from '../lib/types'
 import { getExerciseWorkedWeight } from '../lib/drop-sets'
+import { getRepetitionAveragesBySet } from '../lib/exercise-statistics'
+import { formatWorkedWeight, getWorkoutMonthSummary } from '../lib/workout-month-summary'
 
 type ExerciseStatisticsProps = {
   exercises: ScheduledExercise[]
@@ -64,6 +66,7 @@ export function ExerciseStatistics({ exercises, from, to, periodLabel, onClose }
         count: items.length,
         averageWeight: averageNumericField(items, 'weight_kg'),
         averageRepetitions: averageNumericField(items, 'repetitions'),
+        repetitionsBySet: getRepetitionAveragesBySet(items),
         averageSets: averageNumericField(items, 'sets'),
         averageRestSeconds: averageRestDuration(items),
       }))
@@ -82,6 +85,10 @@ export function ExerciseStatistics({ exercises, from, to, periodLabel, onClose }
     ))
     .reduce((total, exercise) => total + (getExerciseWorkedWeight(exercise) ?? 0), 0),
   [allTimeEnabled, exercises, selectedPeriod])
+  const monthSummary = useMemo(() => {
+    const [year, month] = selectedPeriod.from.split('-').map(Number)
+    return getWorkoutMonthSummary(exercises, new Date(year, month - 1, 1))
+  }, [exercises, selectedPeriod.from])
 
   const activePeriodLabel = allTimeEnabled ? 'за всё время' : selectedPeriod.label
 
@@ -148,8 +155,23 @@ export function ExerciseStatistics({ exercises, from, to, periodLabel, onClose }
           </div>
         </div>
         <p className="exercise-statistics-total-worked-weight">
-          Общий выполненный вес: <strong>{formatAverage(totalWorkedWeight)} кг</strong>
+          Общий выполненный вес: <strong className="exercise-statistics-current-weight">{formatAverage(totalWorkedWeight)} кг</strong>
         </p>
+        <div className="exercise-statistics-month-summary" aria-label={`Сводка за ${selectedPeriod.label}`}>
+          <SummaryLabel text={`Всего вес за ${selectedPeriod.label}:`} />
+          <strong className="exercise-statistics-current-weight">{formatWorkedWeight(monthSummary.workedWeight)}</strong>
+          <span>({monthSummary.workedWeightComparisons.join(' / ')})</span>
+          {monthSummary.showMonthForecast && (
+            <>
+              <SummaryLabel text="Прогноз за месяц:" />
+              <strong>{formatWorkedWeight(monthSummary.forecastWorkedWeight)}</strong>
+              <span>({monthSummary.previousMonthComparisons.join(' / ')})</span>
+              <SummaryLabel text="Прогноз по плану:" />
+              <strong>{formatWorkedWeight(monthSummary.plannedWorkedWeight)}</strong>
+              <span>({monthSummary.plannedMonthComparisons.join(' / ')})</span>
+            </>
+          )}
+        </div>
         {statistics.length === 0 ? (
           <p className="empty">За этот период нет выполненных упражнений.</p>
         ) : (
@@ -173,7 +195,9 @@ export function ExerciseStatistics({ exercises, from, to, periodLabel, onClose }
                   <td>{stat.count}</td>
                   <td>{stat.category}</td>
                   <td>{stat.averageWeight !== null ? `${formatAverage(stat.averageWeight)} кг` : '—'}</td>
-                  <td>{stat.averageRepetitions !== null ? formatAverage(stat.averageRepetitions) : '—'}</td>
+                  <td>{stat.repetitionsBySet
+                    ? stat.repetitionsBySet.map((value) => value === null ? '—' : formatAverage(value)).join(' \\ ')
+                    : stat.averageRepetitions !== null ? formatAverage(stat.averageRepetitions) : '—'}</td>
                   <td>{stat.averageSets !== null ? formatAverage(stat.averageSets) : '—'}</td>
                   <td>{stat.averageRestSeconds !== null ? formatDuration(stat.averageRestSeconds) : '—'}</td>
                 </tr>
@@ -184,6 +208,19 @@ export function ExerciseStatistics({ exercises, from, to, periodLabel, onClose }
         )}
       </section>
     </div>
+  )
+}
+
+function SummaryLabel({ text }: { text: string }) {
+  const characters = Array.from(text)
+  const spaces = characters.filter((character) => character === ' ').length
+  const spaceWeight = spaces ? 1 + 0.5625 * (characters.length - 1) / spaces : 1
+  return (
+    <span className="exercise-statistics-summary-label" aria-label={text} style={{ '--summary-space-weight': spaceWeight } as CSSProperties}>
+      {characters.map((character, index) => (
+        <span key={index} className={character === ' ' ? 'summary-word-space' : undefined} aria-hidden="true">{character === ' ' ? '\u00a0' : character}</span>
+      ))}
+    </span>
   )
 }
 

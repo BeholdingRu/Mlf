@@ -21,7 +21,7 @@ import bibleIcon from '../assets/bible.svg'
 import { BibleView } from './BibleView'
 import {
   applyDailyTaskOrder,
-  compareRegularTasksForDisplay,
+  getDisplayedRegularTasks,
 } from '../lib/daily-task-order'
 import { NegativeHabitsPinForm } from './NegativeHabitsPinForm'
 import { DefaultTaskSettings } from './DefaultTaskSettings'
@@ -206,9 +206,7 @@ export function DailyTasks({ onContinueBibleReading }: { onContinueBibleReading?
   const negativeHabitsPin = profile?.negative_habits_pin ?? (withdrawalTasks.length > 0 ? '0000' : null)
   const negativeHabitsPinRequired = profile?.negative_habits_pin_required !== false
   const regularTasks = tasks.filter((task) => !task.withdrawal_syndrome)
-  const displayedRegularTasks = applyDailyTaskOrder(displayItems.filter((task) => !task.withdrawal_syndrome).sort((first, second) => (
-    compareRegularTasksForDisplay(first, second, Boolean(profile?.weight_enabled))
-  )), taskOrder)
+  const displayedRegularTasks = getDisplayedRegularTasks(displayItems, taskOrder, Boolean(profile?.weight_enabled))
   const nutritionDefaultTask = regularTasks.find((task) => task.task_kind === 'nutrition')
     ?? regularTasks.find(isNutritionTask)
   const bibleDefaultTask = regularTasks.find((task) => task.task_kind === 'bible_reading')

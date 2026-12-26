@@ -4242,6 +4242,38 @@ nav {
   justify-self: start;
 }
 
+.schedule-block-controls,
+.schedule-activity-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.schedule-block-controls {
+  align-items: stretch;
+}
+
+.primary.compact.schedule-activity-filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+}
+
+.schedule-activity-filter-toggle svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
+.schedule-activity-filter button.ghost[aria-pressed='true'] {
+  border-color: var(--moss);
+  background: var(--moss-fill);
+  color: var(--on-accent);
+  box-shadow: inset 0 0 0 1px var(--moss);
+}
+
 .schedule-common-block-toggle.active {
   border-color: var(--moss);
 }
@@ -4269,6 +4301,36 @@ nav {
 .planner-groups {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   width: min(100%, 520px);
+}
+
+.planner-groups .exercise-group-activity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 0.75em;
+}
+
+.planner-groups .exercise-group-activity-track {
+  flex: 1;
+  min-width: 0;
+  height: 7px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface-muted);
+}
+
+.planner-groups .exercise-group-activity-fill {
+  display: block;
+  height: 100%;
+  background: var(--moss);
+}
+
+.planner-groups .exercise-group-activity-percent {
+  flex: 0 0 auto;
+  min-width: 3em;
+  text-align: right;
 }
 
 .saved-exercises {
@@ -4307,6 +4369,35 @@ nav {
 .saved-exercise-option span {
   color: var(--muted);
   font-size: 12px;
+}
+
+.saved-exercise-option .individual-exercise-activity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+}
+
+.saved-exercise-option .individual-exercise-activity-track {
+  flex: 1;
+  min-width: 0;
+  height: 7px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface-muted);
+}
+
+.saved-exercise-option .individual-exercise-activity-fill {
+  display: block;
+  height: 100%;
+  background: var(--moss);
+}
+
+.saved-exercise-option .individual-exercise-activity-percent {
+  flex: 0 0 auto;
+  min-width: 3em;
+  text-align: right;
 }
 
 .today-workout {
@@ -4647,6 +4738,33 @@ nav {
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
+}
+
+.exercise-statistics-month-summary {
+  display: grid;
+  grid-template-columns: max-content max-content max-content;
+  gap: 6px 12px;
+  margin: 0 0 14px;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.exercise-statistics-summary-label {
+  display: flex;
+  justify-content: space-between;
+  white-space: nowrap;
+}
+
+.exercise-statistics .exercise-statistics-current-weight {
+  color: var(--leaf);
+}
+
+.exercise-statistics-summary-label:not(:first-child) > span:not(:last-child) {
+  flex-grow: 1;
+}
+
+.exercise-statistics-summary-label:not(:first-child) > span.summary-word-space:not(:last-child) {
+  flex-grow: var(--summary-space-weight);
 }
 
 .exercise-statistics-heading h3,

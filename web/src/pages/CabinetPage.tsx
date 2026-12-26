@@ -19,6 +19,7 @@ import { isNutritionTask } from '../lib/nutrition-task'
 import { getCountdownTaskProgress, getRegularTaskProgressDays } from '../lib/task-progress'
 import { getNextBibleLocation, isBibleReadingTask, type BibleNavigationTarget } from '../lib/bible-books'
 import { ADMIN_TEST_TIME_CHANGE_EVENT, getAdminTestTime } from '../lib/admin-test-time'
+import { getPrimaryDailyTasks } from '../lib/daily-task-order'
 
 const CABINET_TAB_STORAGE_KEY = 'mlf:cabinet-tab'
 const CABINET_TABS: CabinetTab[] = ['daily', 'calories', 'training', 'path', 'all', 'diary']
@@ -53,7 +54,7 @@ function getSavedCabinetTab(): CabinetTab {
 }
 
 export function CabinetPage() {
-  const { adminMode, loading, error, profile, tasks, completions, excludedNutritionDates, foodHistoryLogs, scheduledExercises } = useData()
+  const { adminMode, loading, error, profile, tasks, taskSeparators, completions, excludedNutritionDates, foodHistoryLogs, scheduledExercises } = useData()
   const nutritionFoodDates = useMemo(() => profile?.weight_enabled
     ? new Set(foodHistoryLogs.map((log) => log.logged_on)) : undefined,
   [foodHistoryLogs, profile?.weight_enabled])
@@ -69,7 +70,8 @@ export function CabinetPage() {
     ? null
     : todayExercises.every((exercise) => exercise.completed) ? 'completed' : 'planned'
   const bibleToday = today
-  const hasIncompleteDailyTasks = tasks.some((task) => {
+  const primaryTasks = getPrimaryDailyTasks(tasks, taskSeparators, profile?.daily_task_order ?? [], Boolean(profile?.weight_enabled))
+  const hasIncompleteDailyTasks = primaryTasks.some((task) => {
     const taskToday = isBibleReadingTask(task) ? bibleToday : today
     const automaticTask = task.withdrawal_syndrome || task.inverted_logic
       || (isNutritionTask(task) && (profile?.weight_enabled || excludedNutritionDates.has(taskToday)))

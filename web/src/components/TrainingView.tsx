@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useData } from '../hooks/useData'
 import { isoDateInTimeZone, localISODate, parseISODate } from '../lib/dates'
 import type { ExerciseCategory, ExerciseType, SavedExercise, ScheduledExercise } from '../lib/types'
@@ -6,6 +6,7 @@ import { ExerciseStatistics } from './ExerciseStatistics'
 import { FluidSubtabIndicator } from './FluidSubtabIndicator'
 import { copyDropSets, finishExerciseSet, getExerciseSet, getExerciseWorkedWeight, MAX_EXERCISE_SETS, prepareExercisePatch } from '../lib/drop-sets'
 import type { ScheduledExercisePatch } from '../lib/types'
+import { exerciseActivityKey, getExerciseGroupActivity, getIndividualExerciseActivity } from '../lib/exercise-group-activity'
 
 type TrainingSubTab = 'workouts' | 'schedule' | 'exercises'
 
@@ -100,6 +101,10 @@ export function TrainingView() {
     updateScheduledExercise,
   } = useData()
   const today = isoDateInTimeZone(profile?.time_zone)
+  const [activityPeriod, setActivityPeriod] = useState(30)
+  const [activityFilterOpen, setActivityFilterOpen] = useState(false)
+  const groupActivity = useMemo(() => getExerciseGroupActivity(scheduledExercises, today, activityPeriod), [scheduledExercises, today, activityPeriod])
+  const individualActivity = useMemo(() => getIndividualExerciseActivity(scheduledExercises, today, activityPeriod), [scheduledExercises, today, activityPeriod])
   const hasTodayExercises = scheduledExercises.some((exercise) => exercise.planned_on === today)
   const [exerciseDraft] = useState<ExerciseDraft | null>(getSavedExerciseDraft)
   const [subTab, setSubTab] = useState<TrainingSubTab>(() => getSavedTrainingSubTab(hasTodayExercises))
@@ -122,7 +127,7 @@ export function TrainingView() {
   })
   const [plannedCategory, setPlannedCategory] = useState<ExerciseCategory | null>(null)
   const [scheduleStatisticsOpen, setScheduleStatisticsOpen] = useState(false)
-  const [scheduleCommonBlockOpen, setScheduleCommonBlockOpen] = useState(false)
+  const [scheduleCommonBlockOpen, setScheduleCommonBlockOpen] = useState(true)
   const [copyTargetDate, setCopyTargetDate] = useState<string | null>(null)
   const [copySourceDate, setCopySourceDate] = useState('')
   const [copyPage, setCopyPage] = useState(0)
@@ -515,6 +520,7 @@ export function TrainingView() {
               <h2>{selectedDateLabel}</h2>
               <p>Выберите группу мышц, затем добавьте сохранённые упражнения в план.</p>
             </header>
+            <div className="schedule-block-controls">
             <button
               type="button"
               className={`primary compact schedule-common-block-toggle${scheduleCommonBlockOpen ? ' active' : ''}`}
@@ -524,6 +530,25 @@ export function TrainingView() {
             >
               Общий блок
             </button>
+            <button type="button" className={`primary compact schedule-activity-filter-toggle${activityFilterOpen ? ' active' : ''}`}
+              aria-expanded={activityFilterOpen} aria-controls="schedule-activity-filter"
+              aria-label={`Фильтр периода шкал: ${activityPeriod} суток`} title={`Фильтр периода: ${activityPeriod} суток`}
+              onClick={() => setActivityFilterOpen((open) => !open)}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                <path d="M3 5h18l-7 8v5l-4 2v-7L3 5Z" />
+              </svg>
+            </button>
+            </div>
+            {activityFilterOpen && (
+              <div id="schedule-activity-filter" className="schedule-activity-filter" role="group" aria-label="Период шкал активности">
+                {[30, 60, 90, 120, 360].map((days) => (
+                  <button type="button" key={days} className="ghost compact" aria-pressed={activityPeriod === days}
+                    onClick={() => setActivityPeriod(days)}>
+                    {days} суток
+                  </button>
+                ))}
+              </div>
+            )}
             <button
               ref={copyButtonRef}
               type="button"
@@ -541,16 +566,25 @@ export function TrainingView() {
             {scheduleCommonBlockOpen && (
               <div id="schedule-common-block" className="schedule-common-block">
                 <div className="exercise-groups planner-groups">
-              {EXERCISE_GROUPS.map((group) => (
+              {EXERCISE_GROUPS.map((group) => {
+                const activity = groupActivity.get(group)
+                const percent = activity?.percent ?? 0
+                return (
                 <button
                   key={group}
                   type="button"
-                  className={plannedCategory === group ? 'exercise-group active' : 'exercise-group'}
+                  className={`exercise-group${plannedCategory === group ? ' active' : ''}`}
+                  aria-label={`${group}, доля выполненных упражнений за ${activityPeriod} суток: ${percent.toLocaleString('ru-RU', { maximumFractionDigits: 1 })}%`}
+                  title={`За последние ${activityPeriod} суток выполнений: ${activity?.executions ?? 0}; доля от всех выполнений: ${percent.toLocaleString('ru-RU', { maximumFractionDigits: 1 })}%`}
                   onClick={() => setPlannedCategory(group)}
                 >
-                  {group}
+                  <span className="exercise-group-name">{group}</span>
+                  <span className="exercise-group-activity" aria-hidden="true">
+                    <span className="exercise-group-activity-track"><span className="exercise-group-activity-fill" style={{ width: `${percent}%` } as CSSProperties} /></span>
+                    <span className="exercise-group-activity-percent">{percent.toLocaleString('ru-RU', { maximumFractionDigits: 1 })}%</span>
+                  </span>
                 </button>
-              ))}
+              )})}
                 </div>
                 {plannedCategory && (
                   <div className="saved-exercises">
@@ -559,18 +593,28 @@ export function TrainingView() {
                   <p className="empty">В этой категории пока нет сохранённых упражнений</p>
                 ) : (
                   <div className="saved-exercise-options">
-                    {exercisesForPlannedCategory.map((exercise) => (
+                    {exercisesForPlannedCategory.map((exercise) => {
+                      const activity = individualActivity.get(exerciseActivityKey(exercise.category, exercise.name, exercise.exercise_type))
+                      const percent = activity?.percent ?? 0
+                      const percentLabel = percent.toLocaleString('ru-RU', { maximumFractionDigits: 1 })
+                      return (
                       <button
                         key={exercise.id}
                         type="button"
                         className="saved-exercise-option"
+                        aria-label={`${exercise.name}, ${exercise.exercise_type}, доля выполненных упражнений за ${activityPeriod} суток: ${percentLabel}%`}
+                        title={`За последние ${activityPeriod} суток выполнений: ${activity?.executions ?? 0}; доля от всех выполнений: ${percentLabel}%`}
                         onClick={() => handleScheduleExercise(exercise)}
                         disabled={submitting}
                       >
                         <strong>{exercise.name}</strong>
                         <span>{exercise.exercise_type}</span>
+                        <span className="individual-exercise-activity" aria-hidden="true">
+                          <span className="individual-exercise-activity-track"><span className="individual-exercise-activity-fill" style={{ width: `${percent}%` }} /></span>
+                          <span className="individual-exercise-activity-percent">{percentLabel}%</span>
+                        </span>
                       </button>
-                    ))}
+                    )})}
                   </div>
                 )}
                   </div>

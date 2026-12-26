@@ -17,6 +17,7 @@ import { DiaryNutritionReset } from './DiaryNutritionReset'
 import { getSunsetTime, getTimeZoneOption } from '../lib/sunset'
 import { ExerciseStatistics } from './ExerciseStatistics'
 import { getExerciseWorkedWeight } from '../lib/drop-sets'
+import { formatWorkedWeight, getWorkoutMonthSummary } from '../lib/workout-month-summary'
 import type { ScheduledExercise } from '../lib/types'
 
 const MONTHS = [
@@ -468,60 +469,7 @@ export function DiaryView() {
     const weightChange = firstWeight && lastWeight && firstWeight.logged_on !== lastWeight.logged_on
       ? lastWeight.value - firstWeight.value
       : null
-    const workedWeight = monthCompletedExercises.reduce(
-      (sum, exercise) => sum + (getWorkedWeight(exercise) ?? 0),
-      0,
-    )
-    const workedWeightComparisons = Array.from({ length: 3 }, (_, index) => {
-      const monthDate = new Date(activeMonth.getFullYear(), activeMonth.getMonth() - index - 1, 1)
-      const previousStart = localISODate(monthDate)
-      const previousEnd = localISODate(new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0))
-      const previousWeight = scheduledExercises
-        .filter((exercise) => exercise.completed
-          && exercise.planned_on >= previousStart
-          && exercise.planned_on <= previousEnd)
-        .reduce((sum, exercise) => sum + (getWorkedWeight(exercise) ?? 0), 0)
-      return previousWeight > 0
-        ? `${(((workedWeight - previousWeight) / previousWeight) * 100).toLocaleString('ru-RU', { maximumFractionDigits: 1, signDisplay: 'always' })}%`
-        : '—'
-    })
-    const plannedWorkedWeight = scheduledExercises
-      .filter((exercise) => exercise.planned_on >= statisticsMonthStart && exercise.planned_on <= statisticsMonthEnd)
-      .reduce((sum, exercise) => sum + (getWorkedWeight(exercise) ?? 0), 0)
-    const now = new Date()
-    const isCurrentMonth = now.getFullYear() === activeMonth.getFullYear()
-      && now.getMonth() === activeMonth.getMonth()
-    const showMonthForecast = isCurrentMonth && now.getDate() < daysInMonth
-    const elapsedDays = isCurrentMonth ? Math.min(now.getDate(), daysInMonth) : daysInMonth
-    const forecastWorkedWeight = elapsedDays > 0
-      ? workedWeight / elapsedDays * daysInMonth
-      : 0
-    const previousMonthComparisons = Array.from({ length: 3 }, (_, index) => {
-      const monthDate = new Date(activeMonth.getFullYear(), activeMonth.getMonth() - index - 1, 1)
-      const previousStart = localISODate(monthDate)
-      const previousEnd = localISODate(new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0))
-      const previousWeight = scheduledExercises
-        .filter((exercise) => exercise.completed
-          && exercise.planned_on >= previousStart
-          && exercise.planned_on <= previousEnd)
-        .reduce((sum, exercise) => sum + (getWorkedWeight(exercise) ?? 0), 0)
-      return previousWeight > 0
-        ? `${(((forecastWorkedWeight - previousWeight) / previousWeight) * 100).toLocaleString('ru-RU', { maximumFractionDigits: 1, signDisplay: 'always' })}%`
-        : '—'
-    })
-    const plannedMonthComparisons = Array.from({ length: 3 }, (_, index) => {
-      const monthDate = new Date(activeMonth.getFullYear(), activeMonth.getMonth() - index - 1, 1)
-      const previousStart = localISODate(monthDate)
-      const previousEnd = localISODate(new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0))
-      const previousWeight = scheduledExercises
-        .filter((exercise) => exercise.completed
-          && exercise.planned_on >= previousStart
-          && exercise.planned_on <= previousEnd)
-        .reduce((sum, exercise) => sum + (getWorkedWeight(exercise) ?? 0), 0)
-      return previousWeight > 0
-        ? `${(((plannedWorkedWeight - previousWeight) / previousWeight) * 100).toLocaleString('ru-RU', { maximumFractionDigits: 1, signDisplay: 'always' })}%`
-        : '—'
-    })
+    const workoutSummary = getWorkoutMonthSummary(scheduledExercises, activeMonth)
 
     return {
       calories,
@@ -530,13 +478,7 @@ export function DiaryView() {
       lastWeight,
       weightChange,
       weightMeasurements: monthWeightLogs.length,
-      workedWeight,
-      workedWeightComparisons,
-      plannedWorkedWeight,
-      forecastWorkedWeight,
-      previousMonthComparisons,
-      plannedMonthComparisons,
-      showMonthForecast,
+      ...workoutSummary,
       completedExercises: monthCompletedExercises.length,
     }
   })()
@@ -2026,11 +1968,6 @@ function formatDaysCount(value: number) {
 
 function formatWeight(value: number) {
   return Number(value).toLocaleString('ru-RU', { maximumFractionDigits: 1 })
-}
-
-function formatWorkedWeight(value: number) {
-  if (value > 999) return `${Number(value / 1000).toLocaleString('ru-RU', { maximumFractionDigits: 2 })} т`
-  return `${formatWeight(value)} кг`
 }
 
 function formatSignedWeightChange(first: number | undefined, last: number | undefined) {
