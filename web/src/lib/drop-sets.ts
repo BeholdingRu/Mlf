@@ -55,7 +55,7 @@ export function copyDropSets(exercise: ScheduledExercise, patch: ScheduledExerci
     rest_duration: next.rest_duration ?? '00:00',
   } as DropSetParameters
   const rows = Array.from({ length: next.sets }, (_, index) => ({
-    ...(index === 0 ? first : exercise.drop_set_parameters?.[index] ?? first),
+    ...(index === 0 ? first : patch.drop_set_parameters?.[index] ?? exercise.drop_set_parameters?.[index] ?? first),
   }))
   const result = { ...patch, drop_set_enabled: true, drop_set_parameters: rows, rest_duration: first.rest_duration }
   return prepareExercisePatch(exercise, result)

@@ -11559,6 +11559,71 @@ button.meal-menu-plan-group-marker.inactive:disabled {
   justify-self: start;
 }
 
+.copy-workout-controls {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.calendar-multi-actions {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.calendar-multi-actions .delete-selected-workouts-button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 1 1 0;
+  min-width: 0;
+  letter-spacing: 0.06em;
+}
+
+.delete-selected-workouts-arrow {
+  position: absolute;
+  left: 10px;
+}
+
+.training-planner .copy-multiple-dates-hint {
+  margin-top: 8px;
+}
+
+.primary.compact.copy-multiple-dates-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+}
+
+.copy-multiple-dates-toggle svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
+.primary.compact.copy-multiple-dates-toggle.active {
+  background: var(--moss-fill);
+  color: var(--on-accent);
+}
+
+.training-planner .calendar-day.copy-date-selected {
+  background: var(--moss-fill) !important;
+  color: var(--on-accent) !important;
+  outline: 2px solid var(--moss);
+  outline-offset: -3px;
+}
+
+.copy-multiple-dates-hint {
+  margin: 0;
+  color: var(--muted);
+}
+
 .modal-content.copy-workout-modal {
   width: min(960px, calc(100vw - 32px));
   max-width: 960px;
@@ -11580,6 +11645,112 @@ button.meal-menu-plan-group-marker.inactive:disabled {
 .copy-workout-input {
   width: 84px;
   min-width: 64px;
+}
+
+.copy-workout-edit-list {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  margin-block: 1rem;
+}
+
+.copy-workout-selected-date {
+  margin: 0;
+  color: var(--ink);
+}
+
+.copy-workout-edit-card {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.copy-workout-edit-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.copy-workout-edit-heading > span {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.copy-drop-set-list {
+  display: grid;
+  gap: 8px;
+}
+
+.copy-drop-set-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+  gap: 8px 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 10px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+}
+
+.copy-drop-set-row legend {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.copy-drop-set-row label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.copy-drop-set-row input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 1rem;
+}
+
+.copy-drop-set-row .copy-drop-set-remaining-label {
+  color: var(--muted);
+}
+
+.copy-drop-set-row input.copy-drop-set-remaining:disabled {
+  --copy-disabled-hatch: repeating-linear-gradient(45deg, transparent 0 7px, var(--line) 7px 8px),
+    repeating-linear-gradient(-45deg, transparent 0 7px, var(--line) 7px 8px), var(--surface-disabled);
+  background: var(--copy-disabled-hatch);
+  color: var(--muted);
+  border-style: dashed;
+  box-shadow: none;
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .copy-drop-set-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .copy-drop-set-row label {
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 360px) {
+  .copy-drop-set-row {
+    grid-template-columns: 1fr;
+  }
 }
 
 .copy-workout-table th,

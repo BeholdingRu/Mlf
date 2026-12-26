@@ -359,6 +359,15 @@
   box-shadow: 1px 1px 0 var(--retro-black), inset 0 0 0 1px var(--retro-amber);
 }
 
+:root[data-interface-style='style-1'] .cabinet .copy-multiple-dates-toggle.active {
+  background: var(--retro-amber-fill);
+  color: var(--on-accent);
+}
+
+:root[data-interface-style='style-1'] .cabinet .calendar-multi-actions .delete-selected-workouts-button {
+  letter-spacing: 0.06em;
+}
+
 :root[data-interface-style='style-1'] .cabinet .meal-menu-day-plan-edit.active {
   background: var(--retro-amber-fill);
   color: var(--on-accent);
@@ -402,6 +411,14 @@
 
 :root[data-interface-style='style-1'] .cabinet :is(input, textarea)::placeholder {
   color: var(--muted);
+}
+
+:root[data-interface-style='style-1'] .cabinet .copy-drop-set-row input.copy-drop-set-remaining:disabled {
+  background: var(--copy-disabled-hatch);
+  color: var(--muted);
+  border-style: dashed;
+  box-shadow: none;
+  opacity: 0.7;
 }
 
 :root[data-interface-style='style-1'] .cabinet input[type='checkbox'],

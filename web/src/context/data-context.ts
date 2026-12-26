@@ -153,8 +153,9 @@ export type DataContextValue = ReturnType<typeof useExternalMealPlans> & {
   updateSavedExercise: (id: string, name: string, exerciseType: ExerciseType, restTimerEnabled: boolean, doubleVolume: boolean) => Promise<void>
   deleteSavedExercise: (id: string) => Promise<void>
   scheduleExercise: (plannedOn: string, exercise: SavedExercise) => Promise<void>
-  copyScheduledWorkout: (sourceDate: string, targetDate: string, parameters?: Partial<Record<string, ScheduledExercisePatch>>) => Promise<void>
+  copyScheduledWorkout: (sourceDate: string, targetDate: string | string[], parameters?: Partial<Record<string, ScheduledExercisePatch>>) => Promise<void>
   deleteScheduledExercise: (id: string) => Promise<void>
+  deleteScheduledExercises: (ids: string[]) => Promise<number>
   moveScheduledExercise: (id: string, direction: 'up' | 'down') => Promise<void>
   updateScheduledExercise: (id: string, patch: ScheduledExercisePatch) => Promise<void>
 }

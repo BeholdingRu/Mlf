@@ -38,7 +38,8 @@ import type {
 } from '../lib/types'
 import { DEFAULT_PRODUCT_CATEGORY } from '../lib/product-categories'
 import { isNutritionTask } from '../lib/nutrition-task'
-import { copyDropSets, prepareExercisePatch } from '../lib/drop-sets'
+import { prepareExercisePatch } from '../lib/drop-sets'
+import { buildCopiedWorkoutRows } from '../lib/copy-workout'
 import { getCalorieAdaptation } from '../lib/calorie-adaptation'
 import { isBibleReadingTask } from '../lib/bible-books'
 import {
@@ -3238,35 +3239,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       },
       async copyScheduledWorkout(sourceDate, targetDate, parameters = {}) {
         if (!user) throw new Error('Необходимо войти в аккаунт')
-        if (sourceDate === targetDate) throw new Error('Выберите другой день для копирования')
-        const source = scheduledExercises
-          .filter((exercise) => exercise.planned_on === sourceDate)
-          .sort((a, b) => a.sort_order - b.sort_order)
-        if (!source.length) throw new Error('В выбранном дне больше нет упражнений')
-        const nextSortOrder = scheduledExercises
-          .filter((exercise) => exercise.planned_on === targetDate)
-          .reduce((maximum, exercise) => Math.max(maximum, exercise.sort_order), -1) + 1
-        const rows = source.map((exercise, index) => ({
-          user_id: user.id,
-          planned_on: targetDate,
-          exercise_name: exercise.exercise_name,
-          category: exercise.category,
-          exercise_type: exercise.exercise_type,
-          rest_timer_enabled: exercise.rest_timer_enabled,
-          double_volume: exercise.double_volume,
-          sort_order: nextSortOrder + index,
-          weight_kg: exercise.weight_kg,
-          repetitions: exercise.repetitions,
-          sets: exercise.sets,
-          rest_duration: exercise.rest_duration,
-          ...(exercise.drop_set_enabled !== undefined ? {
-            drop_set_enabled: exercise.drop_set_enabled,
-            drop_set_parameters: exercise.drop_set_parameters ?? [],
-          } : {}),
-          ...prepareExercisePatch(exercise, copyDropSets(exercise, parameters[exercise.id] ?? {})),
-          parameters_locked: false,
-          completed: false,
-        }))
+        const rows = buildCopiedWorkoutRows(user.id, scheduledExercises, sourceDate, Array.isArray(targetDate) ? targetDate : [targetDate], parameters)
         const { data, error } = await requireSupabase()
           .from('scheduled_exercises')
           .insert(rows)
@@ -3275,12 +3248,36 @@ export function DataProvider({ children }: { children: ReactNode }) {
         setScheduledExercises((previous) => [...previous, ...(data as ScheduledExercise[])])
       },
       async deleteScheduledExercise(id) {
-        const { error: delError } = await requireSupabase()
+        if (!user) throw new Error('Необходимо войти в аккаунт')
+        const { data, error: delError } = await requireSupabase()
           .from('scheduled_exercises')
           .delete()
           .eq('id', id)
+          .eq('user_id', user.id)
+          .eq('completed', false)
+          .gte('planned_on', isoDateInTimeZone(profile?.time_zone))
+          .select('id')
+          .maybeSingle()
         if (delError) throw delError
+        if (!data) throw new Error('Упражнение уже завершено, относится к прошедшему дню или было удалено')
         setScheduledExercises((prev) => prev.filter((exercise) => exercise.id !== id))
+      },
+      async deleteScheduledExercises(ids) {
+        if (!user) throw new Error('Необходимо войти в аккаунт')
+        const uniqueIds = [...new Set(ids)]
+        if (!uniqueIds.length) throw new Error('Нет выбранных упражнений для удаления')
+        const { data, error: delError } = await requireSupabase()
+          .from('scheduled_exercises')
+          .delete()
+          .eq('user_id', user.id)
+          .eq('completed', false)
+          .gte('planned_on', isoDateInTimeZone(profile?.time_zone))
+          .in('id', uniqueIds)
+          .select('id')
+        if (delError) throw delError
+        const deletedIds = new Set((data ?? []).map((row: { id: string }) => row.id))
+        setScheduledExercises((previous) => previous.filter((exercise) => !deletedIds.has(exercise.id)))
+        return deletedIds.size
       },
       async moveScheduledExercise(id, direction) {
         const current = scheduledExercises.find((exercise) => exercise.id === id)

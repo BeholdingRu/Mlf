@@ -7,6 +7,7 @@ import { FluidSubtabIndicator } from './FluidSubtabIndicator'
 import { copyDropSets, finishExerciseSet, getExerciseSet, getExerciseWorkedWeight, MAX_EXERCISE_SETS, prepareExercisePatch } from '../lib/drop-sets'
 import type { ScheduledExercisePatch } from '../lib/types'
 import { exerciseActivityKey, getExerciseGroupActivity, getIndividualExerciseActivity } from '../lib/exercise-group-activity'
+import { canDeleteScheduledExercise } from '../lib/scheduled-exercise-deletion'
 
 type TrainingSubTab = 'workouts' | 'schedule' | 'exercises'
 
@@ -97,6 +98,7 @@ export function TrainingView() {
     scheduleExercise,
     copyScheduledWorkout,
     deleteScheduledExercise,
+    deleteScheduledExercises,
     moveScheduledExercise,
     updateScheduledExercise,
   } = useData()
@@ -129,6 +131,14 @@ export function TrainingView() {
   const [scheduleStatisticsOpen, setScheduleStatisticsOpen] = useState(false)
   const [scheduleCommonBlockOpen, setScheduleCommonBlockOpen] = useState(true)
   const [copyTargetDate, setCopyTargetDate] = useState<string | null>(null)
+  const [copyTargetDates, setCopyTargetDates] = useState<string[]>([])
+  const [multiDateSelection, setMultiDateSelection] = useState(false)
+  const [selectedCopyDates, setSelectedCopyDates] = useState<Set<string>>(() => new Set())
+  const [deleteSelectionBusy, setDeleteSelectionBusy] = useState(false)
+  const [deleteSelectionError, setDeleteSelectionError] = useState('')
+  const deleteSelectionInFlight = useRef(false)
+  const selectedWorkoutCount = scheduledExercises.filter((exercise) => selectedCopyDates.has(exercise.planned_on)).length
+  const selectedDeletableCount = scheduledExercises.filter((exercise) => selectedCopyDates.has(exercise.planned_on) && canDeleteScheduledExercise(exercise, today)).length
   const [copySourceDate, setCopySourceDate] = useState('')
   const [copyPage, setCopyPage] = useState(0)
   const [copySaving, setCopySaving] = useState(false)
@@ -144,6 +154,11 @@ export function TrainingView() {
       restDuration: exercise.rest_duration ?? '',
       restTimerEnabled: exercise.rest_timer_enabled,
       doubleVolume: exercise.double_volume,
+      dropRows: (exercise.drop_set_parameters ?? []).slice(1).map((row) => ({
+        weight: row.weight_kg?.toString() ?? '',
+        repetitions: String(row.repetitions),
+        restDuration: row.rest_duration,
+      })),
     }])))
   }
   const copyDialogRef = useRef<HTMLDivElement>(null)
@@ -156,7 +171,7 @@ export function TrainingView() {
   const workoutHistory = useMemo(() => {
     const groups = new Map<string, ScheduledExercise[]>()
     for (const exercise of scheduledExercises) {
-      if (exercise.planned_on === copyTargetDate) continue
+      if (copyTargetDates.includes(exercise.planned_on)) continue
       const group = groups.get(exercise.planned_on) ?? []
       group.push(exercise)
       groups.set(exercise.planned_on, group)
@@ -164,7 +179,7 @@ export function TrainingView() {
     return [...groups.entries()]
       .sort(([a], [b]) => b.localeCompare(a))
       .map(([date, items]) => ({ date, exercises: items.sort((a, b) => a.sort_order - b.sort_order) }))
-  }, [scheduledExercises, copyTargetDate])
+  }, [scheduledExercises, copyTargetDates])
   const lastCopyPage = Math.max(0, Math.ceil(workoutHistory.length / 2) - 1)
   const activeCopyPage = Math.min(copyPage, lastCopyPage)
   const visibleWorkouts = workoutHistory.slice(activeCopyPage * 2, activeCopyPage * 2 + 2)
@@ -196,6 +211,30 @@ export function TrainingView() {
     }
   }, [copyTargetDate, copySaving])
 
+  async function handleDeleteSelectedWorkouts() {
+    if (!multiDateSelection || deleteSelectionInFlight.current) return
+    const actualToday = isoDateInTimeZone(profile?.time_zone)
+    const exercises = scheduledExercises.filter((exercise) => selectedCopyDates.has(exercise.planned_on) && canDeleteScheduledExercise(exercise, actualToday))
+    if (!exercises.length) return
+    deleteSelectionInFlight.current = true
+    setDeleteSelectionBusy(true)
+    setDeleteSelectionError('')
+    try {
+      const deleted = await deleteScheduledExercises(exercises.map((exercise) => exercise.id))
+      if (deleted !== exercises.length) {
+        setDeleteSelectionError(`Удалено упражнений: ${deleted} из ${exercises.length}. Часть записей могла быть изменена или уже удалена.`)
+      } else {
+        setSelectedCopyDates(new Set())
+        setMultiDateSelection(false)
+      }
+    } catch (error) {
+      setDeleteSelectionError(error instanceof Error ? error.message : 'Не удалось удалить упражнения')
+    } finally {
+      deleteSelectionInFlight.current = false
+      setDeleteSelectionBusy(false)
+    }
+  }
+
   async function handleCopyWorkout() {
     if (!copyTargetDate || !copySourceDate || copySaving) return
     setCopySaving(true)
@@ -214,16 +253,28 @@ export function TrainingView() {
         const rest = draft.restDuration.trim()
         if (draft.restTimerEnabled && rest && !/^\d+:[0-5][0-9]$/.test(rest)) throw new Error('Введите отдых в формате мм:сс, например 01:30')
         const source = scheduledExercises.find((exercise) => exercise.id === id)!
-        return [id, prepareExercisePatch(source, copyDropSets(source, {
+        const basePatch: ScheduledExercisePatch = {
           weight_kg: numberValue(draft.weight, true),
           repetitions: numberValue(draft.repetitions, false),
           sets: numberValue(draft.sets, false),
           rest_duration: draft.restTimerEnabled || source.drop_set_enabled ? rest || '00:00' : null,
-        }))]
+        }
+        const prepared = copyDropSets(source, basePatch)
+        if (source.drop_set_enabled) {
+          const extraRows = getCopyDropRows(draft).map((row) => ({
+            weight_kg: source.exercise_type === 'Свободные веса / в блоке' ? numberValue(row.weight, true) : null,
+            repetitions: numberValue(row.repetitions, false),
+            rest_duration: row.restDuration.trim(),
+          }))
+          prepared.drop_set_parameters = [prepared.drop_set_parameters![0], ...extraRows] as typeof prepared.drop_set_parameters
+        }
+        return [id, prepareExercisePatch(source, prepared)]
       }))
-      await copyScheduledWorkout(copySourceDate, copyTargetDate, parameters)
+      await copyScheduledWorkout(copySourceDate, copyTargetDates, parameters)
       setScheduleCommonBlockOpen(true)
       setCopyTargetDate(null)
+      setSelectedCopyDates(new Set())
+      setMultiDateSelection(false)
     } catch (error) {
       setCopyError(error instanceof Error ? error.message : 'Не удалось скопировать тренировку')
     } finally {
@@ -392,7 +443,7 @@ export function TrainingView() {
       await deleteScheduledExercise(id)
     } catch (err) {
       console.error('Error deleting scheduled exercise:', err)
-      alert('Не удалось удалить упражнение из тренировки')
+      alert(err instanceof Error ? err.message : 'Не удалось удалить упражнение из тренировки')
     }
   }
 
@@ -494,11 +545,23 @@ export function TrainingView() {
                   trainingStatus ? 'has-training' : '',
                   trainingStatus?.planned ? 'has-planned-training' : '',
                   trainingStatus?.completed ? 'has-completed-training' : '',
-                  plannedDate === date ? 'selected' : '',
+                  !multiDateSelection && plannedDate === date ? 'selected' : '',
+                  multiDateSelection && selectedCopyDates.has(date) ? 'copy-date-selected' : '',
                   isToday ? 'today' : '',
                 ].filter(Boolean).join(' ')
                 return (
-                  <button key={date} type="button" className={classes} onClick={() => setPlannedDate(date)}>
+                  <button key={date} type="button" className={classes} disabled={deleteSelectionBusy}
+                    aria-label={`${parseISODate(date).toLocaleDateString('ru-RU')}${multiDateSelection ? selectedCopyDates.has(date) ? ', выбрана' : ', не выбрана' : ''}`}
+                    aria-pressed={multiDateSelection ? selectedCopyDates.has(date) : undefined}
+                    onClick={() => {
+                      if (!multiDateSelection) { setPlannedDate(date); return }
+                      setSelectedCopyDates((previous) => {
+                        const next = new Set(previous)
+                        if (next.has(date)) next.delete(date)
+                        else next.add(date)
+                        return next
+                      })
+                    }}>
                     <span className="calendar-day-number">{day}</span>
                     {isToday && <span className="calendar-today-hatch" aria-hidden="true" />}
                   </button>
@@ -513,6 +576,25 @@ export function TrainingView() {
             >
               Статистика
             </button>
+            <div className="calendar-multi-actions">
+              <button type="button" className={`primary compact copy-multiple-dates-toggle${multiDateSelection ? ' active' : ''}`}
+                disabled={deleteSelectionBusy}
+                aria-pressed={multiDateSelection}
+                aria-label={multiDateSelection ? 'Выключить выбор нескольких дат' : 'Выбрать несколько дат'}
+                title={multiDateSelection ? 'Выключить выбор нескольких дат' : 'Выбрать несколько дат'}
+                onClick={() => { setMultiDateSelection((current) => !current); setSelectedCopyDates(new Set()) }}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                  <rect x="3" y="4" width="18" height="17" rx="2" /><path d="M3 9h18M8 2v4M16 2v4M7 15l3 3 6-6" />
+                </svg>
+              </button>
+              <button type="button" className="danger compact delete-selected-workouts-button" disabled={!multiDateSelection || selectedDeletableCount === 0 || deleteSelectionBusy}
+                onClick={() => void handleDeleteSelectedWorkouts()}>
+                <span className="delete-selected-workouts-arrow" aria-hidden="true">←</span>
+                {deleteSelectionBusy ? 'Удаление…' : 'Удалить принудительно'}
+              </button>
+            </div>
+            {multiDateSelection && <p className="copy-multiple-dates-hint" aria-live="polite">Выбрано дат: {selectedCopyDates.size} · Упражнений: {selectedWorkoutCount} · Можно удалить: {selectedDeletableCount}. Завершённые и прошлые упражнения защищены.</p>}
+            {deleteSelectionError && <p className="banner error" role="alert">{deleteSelectionError}</p>}
           </div>
 
           <div className="planner-content">
@@ -549,20 +631,25 @@ export function TrainingView() {
                 ))}
               </div>
             )}
+            <div className="copy-workout-controls">
             <button
               ref={copyButtonRef}
               type="button"
               className="primary compact copy-workout-button"
+              disabled={deleteSelectionBusy || (multiDateSelection && selectedCopyDates.size === 0)}
               onClick={() => {
                 setCopySourceDate('')
                 setCopyDrafts({})
                 setCopyPage(0)
                 setCopyError('')
-                setCopyTargetDate(plannedDate)
+                const targets = multiDateSelection ? [...selectedCopyDates].sort() : [plannedDate]
+                setCopyTargetDates(targets)
+                setCopyTargetDate(targets[0])
               }}
             >
               Копировать из…
             </button>
+            </div>
             {scheduleCommonBlockOpen && (
               <div id="schedule-common-block" className="schedule-common-block">
                 <div className="exercise-groups planner-groups">
@@ -663,8 +750,9 @@ export function TrainingView() {
                           type="button"
                           className="delete-button"
                           onClick={() => handleDeleteScheduledExercise(exercise.id, exercise.exercise_name)}
+                          disabled={!canDeleteScheduledExercise(exercise, today)}
                           aria-label={`Удалить ${exercise.exercise_name} из тренировки`}
-                          title="Удалить из тренировки"
+                          title={canDeleteScheduledExercise(exercise, today) ? 'Удалить из тренировки' : 'Завершённые и прошлые упражнения нельзя удалить'}
                         >
                           ×
                         </button>
@@ -803,9 +891,66 @@ export function TrainingView() {
             onClick={(event) => event.stopPropagation()}
           >
             <h3 id="copy-workout-title">Копировать тренировку из…</h3>
-            <p>В план на {parseISODate(copyTargetDate).toLocaleDateString('ru-RU')} будут добавлены упражнения выбранного дня.</p>
+            <p>Упражнения выбранного дня будут добавлены в план на {copyTargetDates.length === 1
+              ? parseISODate(copyTargetDates[0]).toLocaleDateString('ru-RU')
+              : `${copyTargetDates.length} дат: ${copyTargetDates.map((date) => parseISODate(date).toLocaleDateString('ru-RU')).join(', ')}`}.</p>
             {visibleWorkouts.length === 0 ? (
               <p className="empty">Пока нет тренировок для копирования.</p>
+            ) : copySourceDate ? (
+              <div className="copy-workout-edit-list">
+                <p className="copy-workout-selected-date">Источник: <strong>{parseISODate(copySourceDate).toLocaleDateString('ru-RU')}</strong></p>
+                {visibleWorkouts.filter((workout) => workout.date === copySourceDate).flatMap((workout) => workout.exercises.map((exercise) => {
+                  const draft = copyDrafts[exercise.id]
+                  if (!draft) return null
+                  return (
+                    <section key={exercise.id} className="copy-workout-edit-card" aria-label={`Копирование: ${exercise.exercise_name}`}>
+                      <div className="copy-workout-edit-heading">
+                        <strong>{exercise.exercise_name}</strong>
+                        <span>{exercise.category}{exercise.double_volume && <DoubleVolumeIcon />}{exercise.drop_set_enabled && ' · Дроп-сет'}</span>
+                      </div>
+                      <fieldset className="copy-drop-set-row copy-workout-first-set" disabled={copySaving}>
+                        <legend>{exercise.drop_set_enabled ? 'Подход 1' : 'Параметры упражнения'}</legend>
+                        {exercise.exercise_type === 'Свободные веса / в блоке' && <label>Вес, кг{renderCopyField(exercise, 'weight', 'Вес', exercise.weight_kg)}</label>}
+                        <label>Повторения{renderCopyField(exercise, 'repetitions', 'Повторения', exercise.repetitions)}</label>
+                        <label>Подходы{renderCopyField(exercise, 'sets', 'Подходы', exercise.sets)}</label>
+                        <label>Отдых{renderCopyField(exercise, 'restDuration', 'Отдых', exercise.rest_duration)}</label>
+                      </fieldset>
+                      {exercise.drop_set_enabled && getCopyDropRows(draft).length > 0 && (
+                        <div className="copy-drop-set-list" aria-label={`Дополнительные подходы: ${exercise.exercise_name}`}>
+                          {getCopyDropRows(draft).map((row, rowIndex) => {
+                            const change = (field: keyof DropSetDraft, value: string) => {
+                              setCopyDrafts((previous) => {
+                                const current = previous[exercise.id]
+                                const rows = [...(current.dropRows ?? [])]
+                                rows[rowIndex] = { ...row, [field]: value }
+                                return { ...previous, [exercise.id]: { ...current, dropRows: rows } }
+                              })
+                              setCopyError('')
+                            }
+                            return (
+                              <fieldset key={rowIndex} className="copy-drop-set-row" disabled={copySaving}>
+                                <legend>Подход {rowIndex + 2}</legend>
+                                {exercise.exercise_type === 'Свободные веса / в блоке' && (
+                                  <label>Вес, кг<input type="text" inputMode="decimal" value={row.weight}
+                                    onChange={(event) => change('weight', event.target.value.replace(/[^\d,.]/g, ''))} /></label>
+                                )}
+                                <label>Повторения<input type="text" inputMode="numeric" value={row.repetitions}
+                                  onChange={(event) => change('repetitions', event.target.value.replace(/\D/g, ''))} /></label>
+                                <label className="copy-drop-set-remaining-label">Подходы<input className="copy-drop-set-remaining" type="text"
+                                  value={Math.max(0, Number(draft.sets) - rowIndex - 1)} disabled
+                                  aria-label={`Оставшиеся подходы после подхода ${rowIndex + 1}`} /></label>
+                                <label>Отдых<input type="text" inputMode="numeric" value={row.restDuration} placeholder="ММ:СС" maxLength={5}
+                                  onChange={(event) => change('restDuration', event.target.value.replace(/[^\d:]/g, ''))}
+                                  onBlur={(event) => change('restDuration', maskRestDurationInput(event.target.value))} /></label>
+                              </fieldset>
+                            )
+                          })}
+                        </div>
+                      )}
+                    </section>
+                  )
+                }))}
+              </div>
             ) : (
               <div className="copy-workout-table-scroll">
                 <table className="copy-workout-table">
@@ -813,8 +958,8 @@ export function TrainingView() {
                     <tr><th scope="col">День</th><th scope="col">Упражнение</th><th scope="col">Группа</th><th scope="col">Вес, кг</th><th scope="col">Повторения</th><th scope="col">Подходы</th><th scope="col">Отдых</th></tr>
                   </thead>
                   <tbody>
-                    {visibleWorkouts.filter((workout) => !copySourceDate || workout.date === copySourceDate).map((workout) => workout.exercises.map((exercise, index) => (
-                      <tr key={exercise.id} className={copySourceDate === workout.date ? 'selected' : ''}>
+                    {visibleWorkouts.map((workout) => workout.exercises.map((exercise, index) => (
+                      <tr key={exercise.id}>
                         {index === 0 && (
                           <td rowSpan={workout.exercises.length}>
                             <label className="copy-workout-date">
@@ -934,6 +1079,15 @@ type ExerciseParametersDraft = {
 }
 
 type DropSetDraft = { weight: string; repetitions: string; restDuration: string }
+
+function getCopyDropRows(draft: ExerciseParametersDraft): DropSetDraft[] {
+  const count = Math.max(0, Math.min(MAX_EXERCISE_SETS, Number(draft.sets) || 0) - 1)
+  return Array.from({ length: count }, (_, index) => draft.dropRows?.[index] ?? {
+    weight: draft.weight,
+    repetitions: draft.repetitions,
+    restDuration: draft.restDuration || '00:00',
+  })
+}
 
 function getExerciseExecutionStorageKey(exerciseId: string) {
   return `mlf:exercise-execution:${exerciseId}`
