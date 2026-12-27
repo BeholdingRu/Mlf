@@ -3,6 +3,7 @@ import type { ScheduledExercise } from '../lib/types'
 import { getExerciseWorkedWeight } from '../lib/drop-sets'
 import { getRepetitionAveragesBySet } from '../lib/exercise-statistics'
 import { formatWorkedWeight, getWorkoutMonthSummary } from '../lib/workout-month-summary'
+import { WorkoutMonthComparison } from './WorkoutMonthComparison'
 
 type ExerciseStatisticsProps = {
   exercises: ScheduledExercise[]
@@ -107,7 +108,7 @@ export function ExerciseStatistics({ exercises, from, to, periodLabel, onClose }
   }, [onClose])
 
   return (
-    <div className="modal-overlay" role="presentation" onClick={onClose}>
+    <div className="modal-overlay exercise-statistics-overlay" role="presentation" onClick={onClose}>
       <section
         className="modal-content exercise-statistics exercise-statistics-modal"
         role="dialog"
@@ -160,15 +161,12 @@ export function ExerciseStatistics({ exercises, from, to, periodLabel, onClose }
         <div className="exercise-statistics-month-summary" aria-label={`Сводка за ${selectedPeriod.label}`}>
           <SummaryLabel text={`Всего вес за ${selectedPeriod.label}:`} />
           <strong className="exercise-statistics-current-weight">{formatWorkedWeight(monthSummary.workedWeight)}</strong>
-          <span>({monthSummary.workedWeightComparisons.join(' / ')})</span>
-          {monthSummary.showMonthForecast && (
+          <WorkoutMonthComparison key={`worked-${selectedPeriod.from}`} values={monthSummary.workedWeightHistoryComparisons} workedWeights={monthSummary.historyWeights} monthIndex={Number(selectedPeriod.from.slice(5, 7)) - 1} />
+          {monthSummary.showPlanForecast && (
             <>
-              <SummaryLabel text="Прогноз за месяц:" />
-              <strong>{monthSummary.forecastWorkedWeight === null ? '—' : formatWorkedWeight(monthSummary.forecastWorkedWeight)}</strong>
-              <span>({monthSummary.previousMonthComparisons.join(' / ')})</span>
               <SummaryLabel text="Прогноз по плану:" />
               <strong>{formatWorkedWeight(monthSummary.plannedWorkedWeight)}</strong>
-              <span>({monthSummary.plannedMonthComparisons.join(' / ')})</span>
+              <WorkoutMonthComparison key={`planned-${selectedPeriod.from}`} values={monthSummary.plannedHistoryComparisons} workedWeights={monthSummary.historyWeights} monthIndex={Number(selectedPeriod.from.slice(5, 7)) - 1} />
             </>
           )}
         </div>

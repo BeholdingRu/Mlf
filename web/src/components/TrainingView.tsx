@@ -8,6 +8,7 @@ import { copyDropSets, finishExerciseSet, getExerciseSet, getExerciseWorkedWeigh
 import type { ScheduledExercisePatch } from '../lib/types'
 import { exerciseActivityKey, getExerciseGroupActivity, getIndividualExerciseActivity } from '../lib/exercise-group-activity'
 import { canDeleteScheduledExercise } from '../lib/scheduled-exercise-deletion'
+import { formatWorkedWeight } from '../lib/workout-month-summary'
 
 type TrainingSubTab = 'workouts' | 'schedule' | 'exercises'
 
@@ -284,6 +285,8 @@ export function TrainingView() {
   const todayExercises = scheduledExercises
     .filter((exercise) => exercise.planned_on === today)
     .sort((a, b) => a.sort_order - b.sort_order)
+  const completedTodayExercises = todayExercises.filter((exercise) => exercise.completed)
+  const todayWorkedWeight = completedTodayExercises.reduce((total, exercise) => total + (getExerciseWorkedWeight(exercise) ?? 0), 0)
   const primarySubTabs: Array<{ id: 'workouts' | 'schedule'; label: string }> = todayExercises.length > 0
     ? [
         { id: 'workouts', label: 'Тренировки' },
@@ -296,6 +299,7 @@ export function TrainingView() {
   const plannedExercises = scheduledExercises
     .filter((exercise) => exercise.planned_on === plannedDate)
     .sort((a, b) => a.sort_order - b.sort_order)
+  const plannedWorkedWeight = plannedExercises.reduce((total, exercise) => total + (getExerciseWorkedWeight(exercise) ?? 0), 0)
   const exercisesForPlannedCategory = plannedCategory
     ? savedExercises.filter((exercise) => exercise.category === plannedCategory)
     : []
@@ -480,7 +484,12 @@ export function TrainingView() {
       </nav>
       {subTab === 'workouts' && (
         <section className="today-workout food-list">
-          <h2>Тренировка на сегодня</h2>
+          <div className="today-workout-heading">
+            <h2>Тренировка на сегодня</h2>
+            {completedTodayExercises.length > 0 && (
+              <span className="today-workout-total" aria-label={`Выполненный вес: ${formatWorkedWeight(todayWorkedWeight)}`}><strong>{formatWorkedWeight(todayWorkedWeight)}</strong></span>
+            )}
+          </div>
           {todayExercises.length === 0 ? (
             <p className="empty">На сегодня тренировка не запланирована</p>
           ) : (
@@ -488,7 +497,7 @@ export function TrainingView() {
               {todayExercises.map((exercise, index) => (
                 <li key={exercise.id} className="food-item">
                   <div className="food-details">
-                    <div className="food-name">{index + 1}. {exercise.exercise_name}</div>
+                    <div className="food-name workout-exercise-name">{index + 1}. {exercise.exercise_name}{!exercise.completed && getExerciseWorkedWeight(exercise) !== null && <span className="today-workout-total">{formatWorkedWeight(getExerciseWorkedWeight(exercise)!)}</span>}</div>
                     <div className="food-info">
                       {exercise.category} · {exercise.exercise_type} · Таймер отдыха: {exercise.rest_timer_enabled || exercise.drop_set_enabled ? 'включен' : 'выключен'}
                       {exercise.double_volume && ' · Объём работы: двойной'}
@@ -569,6 +578,7 @@ export function TrainingView() {
               onClick={() => setScheduleStatisticsOpen((open) => !open)}
             >
               Статистика
+              {plannedExercises.length > 0 && <span className="training-statistics-planned-weight" aria-label={`Запланированный вес: ${formatWorkedWeight(plannedWorkedWeight)}`}>{formatWorkedWeight(plannedWorkedWeight)}</span>}
             </button>
             <div className="calendar-multi-actions">
               <button type="button" className={`primary compact copy-multiple-dates-toggle${multiDateSelection ? ' active' : ''}`}
@@ -709,7 +719,7 @@ export function TrainingView() {
                   {plannedExercises.map((exercise, index) => (
                     <li key={exercise.id} className="food-item">
                       <div className="food-details">
-                        <div className="food-name">{index + 1}. {exercise.exercise_name}</div>
+                        <div className="food-name workout-exercise-name">{index + 1}. {exercise.exercise_name}{getExerciseWorkedWeight(exercise) !== null && <span className="today-workout-total">{formatWorkedWeight(getExerciseWorkedWeight(exercise)!)}</span>}</div>
                         <div className="food-info">
                           {exercise.category} · {exercise.exercise_type} · Таймер отдыха: {exercise.rest_timer_enabled || exercise.drop_set_enabled ? 'включен' : 'выключен'}
                           {exercise.double_volume && ' · Объём работы: двойной'}

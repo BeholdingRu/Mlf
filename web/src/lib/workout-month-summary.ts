@@ -20,18 +20,33 @@ export function getWorkoutMonthSummary(exercises: ScheduledExercise[], month: Da
   const hasPlannedExercises = exercises.some((exercise) => !exercise.completed
     && exercise.planned_on >= localISODate(new Date(year, monthIndex, 1))
     && exercise.planned_on <= localISODate(new Date(year, monthIndex + 1, 0)))
-  const showMonthForecast = (isCurrentMonth && now.getDate() < daysInMonth) || (isFutureMonth && hasPlannedExercises)
-  const elapsedDays = isCurrentMonth ? now.getDate() : daysInMonth
-  const forecastWorkedWeight = isFutureMonth ? null : workedWeight / elapsedDays * daysInMonth
+  const showPlanForecast = (isCurrentMonth && now.getDate() < daysInMonth) || (isFutureMonth && hasPlannedExercises)
   const previousWeights = [1, 2, 3].map((offset) => sumMonth(-offset, true))
-  const comparisons = (value: number) => previousWeights.map((previous) => previous > 0
+  const monthNumber = year * 12 + monthIndex
+  const earliestMonth = exercises.reduce((earliest, exercise) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(exercise.planned_on)) return earliest
+    const [exerciseYear, exerciseMonth] = exercise.planned_on.split('-').map(Number)
+    if (exerciseMonth < 1 || exerciseMonth > 12) return earliest
+    return Math.min(earliest, exerciseYear * 12 + exerciseMonth - 1)
+  }, monthNumber)
+  const historyLength = Math.max(3, monthNumber - earliestMonth)
+  const historyWeights = Array.from({ length: historyLength }, (_, index) => sumMonth(-index - 1, true))
+  const historyPlanWeights = isFutureMonth
+    ? Array.from({ length: historyLength }, (_, index) => sumMonth(-index - 1, false))
+    : historyWeights
+  const comparisons = (value: number, weights = previousWeights) => weights.map((previous) => previous > 0
     ? `${((value - previous) / previous * 100).toLocaleString('ru-RU', { maximumFractionDigits: 1, signDisplay: 'always' })}%`
     : '—')
   return {
-    workedWeight, plannedWorkedWeight, forecastWorkedWeight, showMonthForecast,
+    workedWeight, plannedWorkedWeight, showPlanForecast,
+    previousWorkedWeights: previousWeights,
+    historyWeights,
+    workedWeightHistoryComparisons: comparisons(workedWeight, historyWeights),
+    plannedHistoryComparisons: comparisons(plannedWorkedWeight, historyPlanWeights),
     workedWeightComparisons: comparisons(workedWeight),
-    previousMonthComparisons: forecastWorkedWeight === null ? ['—', '—', '—'] : comparisons(forecastWorkedWeight),
-    plannedMonthComparisons: comparisons(plannedWorkedWeight),
+    plannedMonthComparisons: comparisons(plannedWorkedWeight, isFutureMonth
+      ? [1, 2, 3].map((offset) => sumMonth(-offset, false))
+      : previousWeights),
   }
 }
 

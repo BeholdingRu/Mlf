@@ -4404,6 +4404,26 @@ nav {
   width: min(100%, 620px);
 }
 
+.today-workout-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.today-workout-total {
+  color: var(--moss-deep);
+}
+
+.workout-exercise-name .today-workout-total {
+  display: inline-block;
+  margin-left: 12px;
+}
+
+.diary-workout-heading {
+  width: 100%;
+}
+
 .workout-exercise-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
@@ -4645,6 +4665,10 @@ nav {
   margin-top: 12px;
 }
 
+.training-statistics-planned-weight {
+  margin-left: 12px;
+}
+
 .chart-modeling-error {
   margin: 8px 0 0;
   color: var(--warn);
@@ -4733,6 +4757,14 @@ nav {
   overflow: auto;
 }
 
+.modal-overlay.exercise-statistics-overlay {
+  align-items: flex-start;
+}
+
+.modal-overlay.exercise-statistics-overlay > .exercise-statistics-modal {
+  margin: 0 auto;
+}
+
 .exercise-statistics-heading {
   display: flex;
   align-items: baseline;
@@ -4747,6 +4779,45 @@ nav {
   margin: 0 0 14px;
   max-width: 100%;
   overflow-x: auto;
+}
+
+.workout-month-comparison {
+  display: inline-flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.workout-month-comparison-toggle {
+  flex: 0 0 18px;
+}
+
+.workout-month-comparison-columns {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: max-content;
+  gap: 5px;
+}
+
+.workout-month-comparison-column {
+  display: grid;
+  justify-items: center;
+  white-space: nowrap;
+}
+
+.workout-month-comparison-column > span {
+  grid-area: 1 / 1;
+}
+
+.workout-month-comparison-hidden {
+  visibility: hidden;
+}
+
+.workout-month-comparison-month {
+  grid-area: 2 / 1;
+  color: var(--muted);
+  font-size: 0.7em;
+  line-height: 1.1;
 }
 
 .exercise-statistics-summary-label {

@@ -16,6 +16,7 @@ import { getCountedNutritionByDate, getDiaryNutritionPeriod } from '../lib/diary
 import { DiaryNutritionReset } from './DiaryNutritionReset'
 import { getSunsetTime, getTimeZoneOption } from '../lib/sunset'
 import { ExerciseStatistics } from './ExerciseStatistics'
+import { WorkoutMonthComparison } from './WorkoutMonthComparison'
 import { getExerciseWorkedWeight } from '../lib/drop-sets'
 import { formatWorkedWeight, getWorkoutMonthSummary } from '../lib/workout-month-summary'
 import type { ScheduledExercise } from '../lib/types'
@@ -1679,7 +1680,12 @@ export function DiaryView() {
           <section className="diary-data-section diary-exercises" aria-labelledby="diary-exercises-heading">
             <div className="diary-section-head">
               <div>
-                <h3 id="diary-exercises-heading">Тренировка</h3>
+                <div className="today-workout-heading diary-workout-heading">
+                  <h3 id="diary-exercises-heading">Тренировка</h3>
+                  {completedExercises.length > 0 && (
+                    <span className="today-workout-total" aria-label={`Выполненный вес: ${formatWorkedWeight(totalWorkedWeight)}`}><strong>{formatWorkedWeight(totalWorkedWeight)}</strong></span>
+                  )}
+                </div>
                 <p>
                   {completedExercises.length
                     ? `Выполнено упражнений: ${completedExercises.length}`
@@ -1689,17 +1695,13 @@ export function DiaryView() {
                 </p>
                 <p className="worked-weight diary-month-worked-weight">
                   Всего вес за месяц: <strong>{formatWorkedWeight(monthSummary.workedWeight)}</strong>{' '}
-                  <span className="diary-month-forecast-comparison">({monthSummary.workedWeightComparisons.join(' / ')})</span>
+                  <WorkoutMonthComparison key={`worked-${statisticsMonthStart}`} values={monthSummary.workedWeightHistoryComparisons} workedWeights={monthSummary.historyWeights} monthIndex={activeMonth.getMonth()} />
                 </p>
-                {monthSummary.showMonthForecast && (
+                {monthSummary.showPlanForecast && (
                   <>
                     <p className="worked-weight diary-month-worked-weight">
-                      Прогноз на {activeMonth.toLocaleDateString('ru-RU', { month: 'long' })}: <strong>{monthSummary.forecastWorkedWeight === null ? '—' : formatWorkedWeight(monthSummary.forecastWorkedWeight)}</strong>{' '}
-                      <span className="diary-month-forecast-comparison">({monthSummary.previousMonthComparisons.join(' / ')})</span>
-                    </p>
-                    <p className="worked-weight diary-month-worked-weight">
                       Прогноз по плану: <strong>{formatWorkedWeight(monthSummary.plannedWorkedWeight)}</strong>{' '}
-                      <span className="diary-month-forecast-comparison">({monthSummary.plannedMonthComparisons.join(' / ')})</span>
+                      <WorkoutMonthComparison key={`planned-${statisticsMonthStart}`} values={monthSummary.plannedHistoryComparisons} workedWeights={monthSummary.historyWeights} monthIndex={activeMonth.getMonth()} />
                     </p>
                   </>
                 )}
