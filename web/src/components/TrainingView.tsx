@@ -740,16 +740,17 @@ export function TrainingView() {
                         >
                           ↓
                         </button>
-                        <button
-                          type="button"
-                          className="delete-button"
-                          onClick={() => handleDeleteScheduledExercise(exercise.id, exercise.exercise_name)}
-                          disabled={!canDeleteScheduledExercise(exercise, today)}
-                          aria-label={`Удалить ${exercise.exercise_name} из тренировки`}
-                          title={canDeleteScheduledExercise(exercise, today) ? 'Удалить из тренировки' : 'Завершённые и прошлые упражнения нельзя удалить'}
-                        >
-                          ×
-                        </button>
+                        {canDeleteScheduledExercise(exercise, today) && (
+                          <button
+                            type="button"
+                            className="delete-button"
+                            onClick={() => handleDeleteScheduledExercise(exercise.id, exercise.exercise_name)}
+                            aria-label={`Удалить ${exercise.exercise_name} из тренировки`}
+                            title="Удалить из тренировки"
+                          >
+                            ×
+                          </button>
+                        )}
                       </div>
                     </li>
                   ))}
