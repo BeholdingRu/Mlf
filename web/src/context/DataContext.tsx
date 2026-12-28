@@ -3247,6 +3247,21 @@ export function DataProvider({ children }: { children: ReactNode }) {
         if (error) throw error
         setScheduledExercises((previous) => [...previous, ...(data as ScheduledExercise[])])
       },
+      async deleteCompletedExerciseToday(id) {
+        if (!user) throw new Error('Необходимо войти в аккаунт')
+        const { data, error: delError } = await requireSupabase()
+          .from('scheduled_exercises')
+          .delete()
+          .eq('id', id)
+          .eq('user_id', user.id)
+          .eq('completed', true)
+          .eq('planned_on', isoDateInTimeZone(profile?.time_zone))
+          .select('id')
+          .maybeSingle()
+        if (delError) throw delError
+        if (!data) throw new Error('Упражнение не завершено сегодня или уже удалено')
+        setScheduledExercises((prev) => prev.filter((exercise) => exercise.id !== id))
+      },
       async deleteScheduledExercise(id) {
         if (!user) throw new Error('Необходимо войти в аккаунт')
         const { data, error: delError } = await requireSupabase()

@@ -79,3 +79,30 @@ test('single deletion applies the same server-side guards and does not remove bl
   assert.deepEqual(calls, [['eq', 'id', 'a'], ['eq', 'user_id', 'owner'], ['eq', 'completed', false], ['gte', 'planned_on', '2026-12-26']])
   assert.deepEqual(state, [{ id: 'a' }])
 })
+
+test('completed exercise deletion is limited to the owner and today and changes state only on success', async () => {
+  const start = source.indexOf('      async deleteCompletedExerciseToday(id) {')
+  const end = source.indexOf('      async deleteScheduledExercise(id)', start)
+  assert.ok(start >= 0 && end > start)
+  const code = ts.transpileModule(`return ({${source.slice(start, end).trim().replace(/,\s*$/, '')}}).deleteCompletedExerciseToday`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText
+  const calls = []
+  let state = [{ id: 'a' }, { id: 'b' }]
+  let data = null
+  const query = {
+    delete() { return this },
+    eq(field, value) { calls.push(['eq', field, value]); return this },
+    select() { return this },
+    async maybeSingle() { return { data, error: null } },
+  }
+  const handler = new Function('user', 'profile', 'isoDateInTimeZone', 'requireSupabase', 'setScheduledExercises', code)(
+    { id: 'owner' }, { time_zone: 'Europe/Moscow' }, () => '2026-12-28', () => ({ from: () => query }), (update) => { state = update(state) },
+  )
+  await assert.rejects(handler('a'))
+  assert.deepEqual(state, [{ id: 'a' }, { id: 'b' }])
+  assert.deepEqual(calls, [['eq', 'id', 'a'], ['eq', 'user_id', 'owner'], ['eq', 'completed', true], ['eq', 'planned_on', '2026-12-28']])
+  data = { id: 'a' }
+  await handler('a')
+  assert.deepEqual(state, [{ id: 'b' }])
+})

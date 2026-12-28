@@ -1174,9 +1174,9 @@ export function DiaryView() {
             {showProducts && (
               <>
                 <p className="diary-nutrition-total">
-                  Итого за день: <strong>Б {totalNutrition.proteins.toFixed(1)} г</strong>
-                  <strong>Ж {totalNutrition.fats.toFixed(1)} г</strong>
-                  <strong>У {totalNutrition.carbohydrates.toFixed(1)} г</strong>
+                  Итого за день: <strong>Б <span className="macro-protein">{totalNutrition.proteins.toFixed(1)}</span> г</strong>
+                  <strong>Ж <span className="macro-fat">{totalNutrition.fats.toFixed(1)}</span> г</strong>
+                  <strong>У <span className="macro-carbohydrate">{totalNutrition.carbohydrates.toFixed(1)}</span> г</strong>
                 </p>
                 <ul>
                   {selectedLogs.map((food) => {
@@ -1238,11 +1238,11 @@ export function DiaryView() {
                             <span>•</span>
                             <span className="consumed">{consumed.toFixed(0)} ккал</span>
                             <span>•</span>
-                            <span>Б {(nutritionMultiplier * food.proteins_per_100g).toFixed(1)} г</span>
+                            <span>Б <span className="macro-protein">{(nutritionMultiplier * food.proteins_per_100g).toFixed(1)}</span> г</span>
                             <span>•</span>
-                            <span>Ж {(nutritionMultiplier * food.fats_per_100g).toFixed(1)} г</span>
+                            <span>Ж <span className="macro-fat">{(nutritionMultiplier * food.fats_per_100g).toFixed(1)}</span> г</span>
                             <span>•</span>
-                            <span>У {(nutritionMultiplier * food.carbohydrates_per_100g).toFixed(1)} г</span>
+                            <span>У <span className="macro-carbohydrate">{(nutritionMultiplier * food.carbohydrates_per_100g).toFixed(1)}</span> г</span>
                           </div>
                         </div>
                         {adminMode && activeSelectedDate && activeSelectedDate < actualToday && (
@@ -1607,7 +1607,7 @@ export function DiaryView() {
                                     <span>{product.name}</span>
                                     {item.productFilter === 'proteins' ? (
                                       <b className="diary-macro-products-values">
-                                        Б {formatStatisticValue(product.proteins_per_100g, 1)} г · Ж {formatStatisticValue(product.fats_per_100g, 1)} г
+                                        Б <span className="macro-protein">{formatStatisticValue(product.proteins_per_100g, 1)}</span> г · Ж <span className="macro-fat">{formatStatisticValue(product.fats_per_100g, 1)}</span> г
                                       </b>
                                     ) : (
                                       <b>{formatStatisticValue(getSavedProductMacro(product, item.productFilter), 1)} г</b>
@@ -1911,9 +1911,9 @@ export function DiaryView() {
                         targetWeightAtPeriodEnd,
                         weightPeriodStatistics?.selectedDays ?? null,
                       )}</td>
-                      <td>{formatAverageWithTarget(nutritionPeriodStatistics?.proteins ?? null, macroCalculatorTargetValues.proteins, 1, 'г')}</td>
-                      <td>{formatAverageWithTarget(nutritionPeriodStatistics?.fats ?? null, macroCalculatorTargetValues.fats, 1, 'г')}</td>
-                      <td>{formatAverageWithTarget(nutritionPeriodStatistics?.carbohydrates ?? null, macroCalculatorTargetValues.carbohydrates, 1, 'г')}</td>
+                      <td className="macro-protein">{formatAverageWithTarget(nutritionPeriodStatistics?.proteins ?? null, macroCalculatorTargetValues.proteins, 1, 'г')}</td>
+                      <td className="macro-fat">{formatAverageWithTarget(nutritionPeriodStatistics?.fats ?? null, macroCalculatorTargetValues.fats, 1, 'г')}</td>
+                      <td className="macro-carbohydrate">{formatAverageWithTarget(nutritionPeriodStatistics?.carbohydrates ?? null, macroCalculatorTargetValues.carbohydrates, 1, 'г')}</td>
                     </tr>
                   </thead>
                   <tbody>
@@ -1922,9 +1922,9 @@ export function DiaryView() {
                         <th scope="row">{formatPeriodDate(row.date)}</th>
                         <td>{row.weight === null ? '—' : formatWeight(row.weight)}</td>
                         <td>{row.nutrition ? `${Math.round(row.nutrition.calories).toLocaleString('ru-RU')} ккал` : '—'}</td>
-                        <td>{row.nutrition ? `${formatStatisticValue(row.nutrition.proteins, 1)} г` : '—'}</td>
-                        <td>{row.nutrition ? `${formatStatisticValue(row.nutrition.fats, 1)} г` : '—'}</td>
-                        <td>{row.nutrition ? `${formatStatisticValue(row.nutrition.carbohydrates, 1)} г` : '—'}</td>
+                        <td className="macro-protein">{row.nutrition ? `${formatStatisticValue(row.nutrition.proteins, 1)} г` : '—'}</td>
+                        <td className="macro-fat">{row.nutrition ? `${formatStatisticValue(row.nutrition.fats, 1)} г` : '—'}</td>
+                        <td className="macro-carbohydrate">{row.nutrition ? `${formatStatisticValue(row.nutrition.carbohydrates, 1)} г` : '—'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -2560,7 +2560,7 @@ function MacroNutrientCalculator({
                   <div>
                     <span className="diary-macro-calculator-product-name">{entry.name} · {formatStatisticValue(entry.weightGrams, 1)} г</span>
                     <small>
-                      К {formatStatisticValue(entryTotals.calories, 1)} ккал · Б {formatStatisticValue(entryTotals.proteins, 1)} г · Ж {formatStatisticValue(entryTotals.fats, 1)} г · У {formatStatisticValue(entryTotals.carbohydrates, 1)} г
+                      К {formatStatisticValue(entryTotals.calories, 1)} ккал · Б <span className="macro-protein">{formatStatisticValue(entryTotals.proteins, 1)}</span> г · Ж <span className="macro-fat">{formatStatisticValue(entryTotals.fats, 1)}</span> г · У <span className="macro-carbohydrate">{formatStatisticValue(entryTotals.carbohydrates, 1)}</span> г
                     </small>
                   </div>
                   <button
@@ -2591,9 +2591,9 @@ function MacroNutrientCalculator({
           <span>Всего КБЖУ</span>
           <div className="diary-macro-calculator-total-values">
             <strong>К {formatStatisticValue(remainingCalories, 1)} ккал</strong>
-            <strong>Б {formatStatisticValue(remainingProteins, 1)} г</strong>
-            <strong>Ж {formatStatisticValue(remainingFats, 1)} г</strong>
-            <strong>У {formatStatisticValue(remainingCarbohydrates, 1)} г</strong>
+            <strong>Б <span className="macro-protein">{formatStatisticValue(remainingProteins, 1)}</span> г</strong>
+            <strong>Ж <span className="macro-fat">{formatStatisticValue(remainingFats, 1)}</span> г</strong>
+            <strong>У <span className="macro-carbohydrate">{formatStatisticValue(remainingCarbohydrates, 1)}</span> г</strong>
           </div>
         </div>
       )}

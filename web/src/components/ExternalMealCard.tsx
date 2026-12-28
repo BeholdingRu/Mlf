@@ -32,10 +32,10 @@ export function ExternalMealCard({ meal, busy, onEdit, onDelete }: {
       </header>
 
       <dl className="external-meal-card-nutrition" aria-label="КБЖУ на всё блюдо">
-        {nutrition.map(({ label, value, unit }) => (
+        {nutrition.map(({ label, value, unit }, index) => (
           <div key={label}>
             <dt>{label}</dt>
-            <dd>{numberFormatter.format(value)} <span>{unit}</span></dd>
+            <dd><span className={['', 'macro-protein', 'macro-fat', 'macro-carbohydrate'][index]}>{numberFormatter.format(value)}</span> <span>{unit}</span></dd>
           </div>
         ))}
       </dl>

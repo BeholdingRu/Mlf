@@ -95,6 +95,7 @@ export function TrainingView() {
     scheduleExercise,
     copyScheduledWorkout,
     deleteScheduledExercise,
+    deleteCompletedExerciseToday,
     deleteScheduledExercises,
     moveScheduledExercise,
     updateScheduledExercise,
@@ -445,6 +446,16 @@ export function TrainingView() {
     }
   }
 
+  const handleDeleteCompletedToday = async (exercise: ScheduledExercise) => {
+    if (!exercise.completed || exercise.planned_on !== isoDateInTimeZone(profile?.time_zone)) return
+    if (!window.confirm(`Удалить выполненное упражнение «${exercise.exercise_name}»? Оно будет удалено из статистики.`)) return
+    try {
+      await deleteCompletedExerciseToday(exercise.id)
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Не удалось удалить упражнение')
+    }
+  }
+
   const handleMoveScheduledExercise = async (id: string, direction: 'up' | 'down') => {
     try {
       await moveScheduledExercise(id, direction)
@@ -508,6 +519,7 @@ export function TrainingView() {
                       onSave={(patch) => updateScheduledExercise(exercise.id, patch)}
                     />
                   </div>
+                  {exercise.completed && <div className="food-actions"><button type="button" className="delete-button" onClick={() => void handleDeleteCompletedToday(exercise)} aria-label={`Удалить выполненное упражнение ${exercise.exercise_name}`} title="Удалить выполненное упражнение">×</button></div>}
                 </li>
               ))}
             </ul>
@@ -548,6 +560,7 @@ export function TrainingView() {
                   trainingStatus ? 'has-training' : '',
                   trainingStatus?.planned ? 'has-planned-training' : '',
                   trainingStatus?.completed ? 'has-completed-training' : '',
+                  date < today ? 'past-training-date' : '',
                   !multiDateSelection && plannedDate === date ? 'selected' : '',
                   multiDateSelection && selectedCopyDates.has(date) ? 'copy-date-selected' : '',
                   isToday ? 'today' : '',

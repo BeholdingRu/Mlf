@@ -783,9 +783,9 @@ function MealNutritionInline({
       {hasMissingProduct ? 'КБЖУ: —' : (
         <>
           <span>{formatNumber(totals.calories, 0)} ккал</span>
-          <span>Б {formatNumber(totals.proteins)} г</span>
-          <span>Ж {formatNumber(totals.fats)} г</span>
-          <span>У {formatNumber(totals.carbohydrates)} г</span>
+          <span>Б <span className="macro-protein">{formatNumber(totals.proteins)}</span> г</span>
+          <span>Ж <span className="macro-fat">{formatNumber(totals.fats)}</span> г</span>
+          <span>У <span className="macro-carbohydrate">{formatNumber(totals.carbohydrates)}</span> г</span>
         </>
       )}
     </span>
@@ -972,15 +972,15 @@ function MealGroupTotals({
         </div>
         <div>
           <dt>Белки</dt>
-          <dd>{hasMissingProduct ? '—' : `${formatNumber(totals.proteins)} г`}</dd>
+          <dd><span className="macro-protein">{hasMissingProduct ? '—' : formatNumber(totals.proteins)}</span>{!hasMissingProduct && ' г'}</dd>
         </div>
         <div>
           <dt>Жиры</dt>
-          <dd>{hasMissingProduct ? '—' : `${formatNumber(totals.fats)} г`}</dd>
+          <dd><span className="macro-fat">{hasMissingProduct ? '—' : formatNumber(totals.fats)}</span>{!hasMissingProduct && ' г'}</dd>
         </div>
         <div>
           <dt>Углеводы</dt>
-          <dd>{hasMissingProduct ? '—' : `${formatNumber(totals.carbohydrates)} г`}</dd>
+          <dd><span className="macro-carbohydrate">{hasMissingProduct ? '—' : formatNumber(totals.carbohydrates)}</span>{!hasMissingProduct && ' г'}</dd>
         </div>
       </dl>
     </section>
@@ -2952,9 +2952,9 @@ export function MealPlannerView() {
           <p className="meal-menu-day-plan-nutrition">
             <strong>КБЖУ:</strong>
             <span>{nutrition.hasMissingData ? '—' : `${formatNumber(nutrition.totals.calories, 0)} ккал`}</span>
-            <span>Б {nutrition.hasMissingData ? '—' : `${formatNumber(nutrition.totals.proteins)} г`}</span>
-            <span>Ж {nutrition.hasMissingData ? '—' : `${formatNumber(nutrition.totals.fats)} г`}</span>
-            <span>У {nutrition.hasMissingData ? '—' : `${formatNumber(nutrition.totals.carbohydrates)} г`}</span>
+            <span>Б <span className="macro-protein">{nutrition.hasMissingData ? '—' : formatNumber(nutrition.totals.proteins)}</span>{!nutrition.hasMissingData && ' г'}</span>
+            <span>Ж <span className="macro-fat">{nutrition.hasMissingData ? '—' : formatNumber(nutrition.totals.fats)}</span>{!nutrition.hasMissingData && ' г'}</span>
+            <span>У <span className="macro-carbohydrate">{nutrition.hasMissingData ? '—' : formatNumber(nutrition.totals.carbohydrates)}</span>{!nutrition.hasMissingData && ' г'}</span>
             {planFilters.length > 0 && (
               <span className="meal-menu-day-plan-filter-labels">
                 {planFilters.map((filter) => (
@@ -3198,12 +3198,14 @@ export function MealPlannerView() {
             {selectedDatePlanCount > 0 && (
               <div className="meal-menu-day-plan-total" aria-label="Общие КБЖУ запланированных приёмов пищи">
                 <strong>Общие КБЖУ</strong>
-                <span>Записей: {selectedDatePlanCount}</span>
-                <span>{selectedDateTotals.hasMissingData ? '—' : `${formatNumber(selectedDateTotals.totals.calories, 0)} ккал`}</span>
-                <span>Б {selectedDateTotals.hasMissingData ? '—' : `${formatNumber(selectedDateTotals.totals.proteins)} г`}</span>
-                <span>Ж {selectedDateTotals.hasMissingData ? '—' : `${formatNumber(selectedDateTotals.totals.fats)} г`}</span>
-                <span>У {selectedDateTotals.hasMissingData ? '—' : `${formatNumber(selectedDateTotals.totals.carbohydrates)} г`}</span>
-                <span>{selectedDateTotals.hasMissingData ? 'Вес: —' : `${selectedDateTotals.hasUnknownWeight ? 'Известный вес' : 'Вес'}: ${formatNumber(selectedDateTotals.totals.weight)} г${selectedDateTotals.hasUnknownWeight ? ' (часть блюд без веса)' : ''}`}</span>
+                <dl className="meal-menu-day-plan-metrics">
+                  <div><dt>Калории</dt><dd><b>{selectedDateTotals.hasMissingData ? '—' : formatNumber(selectedDateTotals.totals.calories, 0)}</b>{!selectedDateTotals.hasMissingData && <span>ккал</span>}</dd></div>
+                  <div><dt>Белки</dt><dd><b>{selectedDateTotals.hasMissingData ? '—' : formatNumber(selectedDateTotals.totals.proteins)}</b>{!selectedDateTotals.hasMissingData && <span>г</span>}</dd></div>
+                  <div><dt>Жиры</dt><dd><b>{selectedDateTotals.hasMissingData ? '—' : formatNumber(selectedDateTotals.totals.fats)}</b>{!selectedDateTotals.hasMissingData && <span>г</span>}</dd></div>
+                  <div><dt>Углеводы</dt><dd><b>{selectedDateTotals.hasMissingData ? '—' : formatNumber(selectedDateTotals.totals.carbohydrates)}</b>{!selectedDateTotals.hasMissingData && <span>г</span>}</dd></div>
+                  <div><dt>{selectedDateTotals.hasUnknownWeight && !selectedDateTotals.hasMissingData ? 'Известный вес' : 'Вес'}</dt><dd><b>{selectedDateTotals.hasMissingData ? '—' : formatNumber(selectedDateTotals.totals.weight)}</b>{!selectedDateTotals.hasMissingData && <span>г</span>}</dd></div>
+                </dl>
+                {!selectedDateTotals.hasMissingData && selectedDateTotals.hasUnknownWeight && <small className="meal-menu-day-plan-weight-note">Часть блюд без веса</small>}
               </div>
             )}
           </div>
@@ -4128,8 +4130,8 @@ export function MealMenuView() {
                         >
                           <strong>{product.name}</strong>
                           <span>
-                            {product.calories_per_100g} ккал · Б {product.proteins_per_100g}
-                            {' · '}Ж {product.fats_per_100g} · У {product.carbohydrates_per_100g}
+                            {product.calories_per_100g} ккал · Б <span className="macro-protein">{product.proteins_per_100g}</span>
+                            {' · '}Ж <span className="macro-fat">{product.fats_per_100g}</span> · У <span className="macro-carbohydrate">{product.carbohydrates_per_100g}</span>
                           </span>
                         </button>
                       ))}

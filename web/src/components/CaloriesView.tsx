@@ -596,15 +596,15 @@ export function CaloriesView() {
                   </div>
                   <div className="consumption-summary-item">
                     <span>Б</span>
-                    <strong>{totalNutrition.proteins.toFixed(1)}</strong>
+                    <strong className="macro-protein">{totalNutrition.proteins.toFixed(1)}</strong>
                   </div>
                   <div className="consumption-summary-item">
                     <span>Ж</span>
-                    <strong>{totalNutrition.fats.toFixed(1)}</strong>
+                    <strong className="macro-fat">{totalNutrition.fats.toFixed(1)}</strong>
                   </div>
                   <div className="consumption-summary-item">
                     <span>У</span>
-                    <strong>{totalNutrition.carbohydrates.toFixed(1)}</strong>
+                    <strong className="macro-carbohydrate">{totalNutrition.carbohydrates.toFixed(1)}</strong>
                   </div>
                 </div>
               </div>}
@@ -684,7 +684,7 @@ export function CaloriesView() {
                           onClick={() => selectSavedProduct(product.id)}
                         >
                           <strong>{product.name}</strong>
-                          <span>{product.calories_per_100g} ккал · Б {product.proteins_per_100g} · Ж {product.fats_per_100g} · У {product.carbohydrates_per_100g}</span>
+                          <span>{product.calories_per_100g} ккал · Б <span className="macro-protein">{product.proteins_per_100g}</span> · Ж <span className="macro-fat">{product.fats_per_100g}</span> · У <span className="macro-carbohydrate">{product.carbohydrates_per_100g}</span></span>
                         </button>
                       ))}
                     </div>
@@ -724,7 +724,7 @@ export function CaloriesView() {
                                 onClick={() => selectSavedProduct(product.id)}
                               >
                                 <span>{product.name}</span>
-                                <span>{product.calories_per_100g} ккал · Б {product.proteins_per_100g} · Ж {product.fats_per_100g} · У {product.carbohydrates_per_100g}</span>
+                                <span>{product.calories_per_100g} ккал · Б <span className="macro-protein">{product.proteins_per_100g}</span> · Ж <span className="macro-fat">{product.fats_per_100g}</span> · У <span className="macro-carbohydrate">{product.carbohydrates_per_100g}</span></span>
                               </button>
                             )) : (
                               <p className="saved-products-empty">В этой категории нет продуктов</p>
@@ -868,11 +868,11 @@ export function CaloriesView() {
                           <span>•</span>
                           <span>{food.calories_per_100g} ккал/100г</span>
                           <span>•</span>
-                          <span>Б {((food.weight_grams / 100) * food.proteins_per_100g).toFixed(1)} г</span>
+                          <span>Б <span className="macro-protein">{((food.weight_grams / 100) * food.proteins_per_100g).toFixed(1)}</span> г</span>
                           <span>•</span>
-                          <span>Ж {((food.weight_grams / 100) * food.fats_per_100g).toFixed(1)} г</span>
+                          <span>Ж <span className="macro-fat">{((food.weight_grams / 100) * food.fats_per_100g).toFixed(1)}</span> г</span>
                           <span>•</span>
-                          <span>У {((food.weight_grams / 100) * food.carbohydrates_per_100g).toFixed(1)} г</span>
+                          <span>У <span className="macro-carbohydrate">{((food.weight_grams / 100) * food.carbohydrates_per_100g).toFixed(1)}</span> г</span>
                           <span>•</span>
                           <span className="consumed">{consumed.toFixed(0)} ккал</span>
                         </div>

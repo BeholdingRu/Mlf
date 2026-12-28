@@ -359,7 +359,7 @@ export function ProductsView() {
                             {product.name}{product.is_favorite && <span className="favorite-mark" aria-label="Избранное"> ★</span>}
                           </div>
                           <div className="food-info">
-                            {product.calories_per_100g} ккал/100г · Б {product.proteins_per_100g} г · Ж {product.fats_per_100g} г · У {product.carbohydrates_per_100g} г
+                            {product.calories_per_100g} ккал/100г · Б <span className="macro-protein">{product.proteins_per_100g}</span> г · Ж <span className="macro-fat">{product.fats_per_100g}</span> г · У <span className="macro-carbohydrate">{product.carbohydrates_per_100g}</span> г
                           </div>
                         </div>
                         <div className="food-actions">

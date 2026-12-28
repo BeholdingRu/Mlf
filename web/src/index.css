@@ -6137,10 +6137,9 @@ button.meal-menu-plan-group-marker.inactive:disabled {
 }
 
 .meal-menu-day-plan-total {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  padding: 11px 12px;
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
   border: 1px solid var(--moss);
   border-radius: 10px;
   background: var(--info-bg);
@@ -6149,9 +6148,55 @@ button.meal-menu-plan-group-marker.inactive:disabled {
   font-variant-numeric: tabular-nums;
 }
 
-.meal-menu-day-plan-total strong {
+.meal-menu-day-plan-total > strong {
   color: var(--moss-deep);
 }
+
+.meal-menu-day-plan-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(85px, 1fr));
+  gap: 12px 16px;
+  margin: 0;
+}
+
+.meal-menu-day-plan-metrics dt {
+  color: var(--muted);
+  font-size: 0.9em;
+  margin-bottom: 4px;
+}
+
+.meal-menu-day-plan-metrics dd {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.meal-menu-day-plan-metrics dd b {
+  font-weight: 900;
+  font-size: 1.2em;
+  color: var(--moss-deep);
+}
+
+.meal-menu-day-plan-metrics > div:nth-child(2) dd b { color: #087b36; }
+.meal-menu-day-plan-metrics > div:nth-child(3) dd b { color: #a34a24; }
+.meal-menu-day-plan-metrics > div:nth-child(4) dd b { color: #124ca8; }
+.meal-menu-day-plan-metrics > div:nth-child(3) dd b {
+  -webkit-text-stroke: 0.7px #000;
+  paint-order: stroke fill;
+}
+
+:root:is([data-theme^='dark'], [data-theme='k-p'], [data-theme='shabbat-soft']) .meal-menu-day-plan-metrics > div:nth-child(2) dd b { color: #55d875; }
+:root:is([data-theme^='dark'], [data-theme='k-p'], [data-theme='shabbat-soft']) .meal-menu-day-plan-metrics > div:nth-child(3) dd b { color: #f0a27d; }
+:root:is([data-theme^='dark'], [data-theme='k-p'], [data-theme='shabbat-soft']) .meal-menu-day-plan-metrics > div:nth-child(4) dd b { color: #4a86f2; }
+
+.meal-menu-day-plan-metrics dd span { font-size: 0.9em; }
+.meal-menu-day-plan-weight-note { color: var(--muted); }
+
+.cabinet .macro-protein { color: #087b36 !important; font-weight: 700; }
+.cabinet .macro-fat { color: #a34a24 !important; font-weight: 700; -webkit-text-stroke: 0.7px #000; paint-order: stroke fill; }
+.cabinet .macro-carbohydrate { color: #124ca8 !important; font-weight: 700; }
+:root:is([data-theme^='dark'], [data-theme='k-p'], [data-theme='shabbat-soft']) .cabinet .macro-protein { color: #55d875 !important; }
+:root:is([data-theme^='dark'], [data-theme='k-p'], [data-theme='shabbat-soft']) .cabinet .macro-fat { color: #f0a27d !important; }
+:root:is([data-theme^='dark'], [data-theme='k-p'], [data-theme='shabbat-soft']) .cabinet .macro-carbohydrate { color: #4a86f2 !important; }
 
 .modal-content.meal-menu-shopping-modal {
   display: grid;
@@ -8528,6 +8573,21 @@ button.meal-menu-plan-group-marker.inactive:disabled {
 
 .training-planner .calendar-day.has-completed-training.has-planned-training::after {
   background: linear-gradient(135deg, var(--calendar-training-marker) 0 54%, var(--done-ink) 54% 100%);
+}
+
+.training-planner .calendar-day.past-training-date.has-training::after {
+  opacity: 0.4;
+}
+
+.training-planner .calendar-day.today.has-completed-training:not(.has-planned-training)::after {
+  color: #16813c;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px #16813c;
+}
+
+:root:is([data-theme^='dark'], [data-theme='k-p'], [data-theme='shabbat-soft']) .training-planner .calendar-day.today.has-completed-training:not(.has-planned-training)::after {
+  color: #73d17c;
+  box-shadow: 0 0 0 1px #73d17c;
 }
 
 .calendar-day.today {
