@@ -1741,11 +1741,11 @@ export function DiaryView() {
                         <div className="food-details">
                           <div className="food-name">{exercise.exercise_name}</div>
                           <div className="food-info">
-                            {exercise.weight_kg !== null && <span>Вес снаряда: {formatWeight(exercise.weight_kg)} кг</span>}
+                            {exercise.weight_kg !== null && <span>Вес снаряда: <span className="workout-value-weight">{formatWeight(exercise.weight_kg)}</span> кг</span>}
                             {exercise.weight_kg !== null && <span>•</span>}
-                            <span>Повторения: {exercise.repetitions ?? '—'}</span>
+                            <span>Повторения: <span className="workout-value-repetitions">{exercise.repetitions ?? '—'}</span></span>
                             <span>•</span>
-                            <span>Подходы: {exercise.sets ?? '—'}</span>
+                            <span>Подходы: <span className="workout-value-sets">{exercise.sets ?? '—'}</span></span>
                             {getWorkedWeight(exercise) !== null && (
                               <>
                                 <span>•</span>
@@ -1755,7 +1755,7 @@ export function DiaryView() {
                             {exercise.rest_timer_enabled && (
                               <>
                                 <span>•</span>
-                                <span>Время между подходами: {exercise.rest_duration ?? '00:00'}</span>
+                                <span>Время между подходами: <span className="workout-value-rest">{exercise.rest_duration ?? '00:00'}</span></span>
                               </>
                             )}
                           </div>

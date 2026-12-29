@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import { useData } from '../hooks/useData'
 import { isoDateInTimeZone, localISODate, parseISODate } from '../lib/dates'
 import type { ExerciseCategory, ExerciseType, SavedExercise, ScheduledExercise } from '../lib/types'
@@ -9,6 +10,8 @@ import type { ScheduledExercisePatch } from '../lib/types'
 import { exerciseActivityKey, getExerciseGroupActivity, getIndividualExerciseActivity } from '../lib/exercise-group-activity'
 import { canDeleteScheduledExercise } from '../lib/scheduled-exercise-deletion'
 import { formatWorkedWeight } from '../lib/workout-month-summary'
+
+const WORKOUT_BACKGROUND_VARIANT = 'diagonal'
 
 type TrainingSubTab = 'workouts' | 'schedule' | 'exercises'
 
@@ -108,6 +111,7 @@ export function TrainingView() {
   const hasTodayExercises = scheduledExercises.some((exercise) => exercise.planned_on === today)
   const [exerciseDraft] = useState<ExerciseDraft | null>(getSavedExerciseDraft)
   const [subTab, setSubTab] = useState<TrainingSubTab>(() => getSavedTrainingSubTab(hasTodayExercises))
+  const [expandedTodayExercises, setExpandedTodayExercises] = useState<Set<string>>(() => new Set())
   const [selectedCategory, setSelectedCategory] = useState<ExerciseCategory | null>(exerciseDraft?.category ?? null)
   const [name, setName] = useState(exerciseDraft?.name ?? '')
   const [exerciseType, setExerciseType] = useState<ExerciseType>(exerciseDraft?.exerciseType ?? EXERCISE_TYPES[0])
@@ -456,6 +460,13 @@ export function TrainingView() {
     }
   }
 
+  const toggleTodayExercise = (id: string) => setExpandedTodayExercises((previous) => {
+    const next = new Set(previous)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    return next
+  })
+
   const handleMoveScheduledExercise = async (id: string, direction: 'up' | 'down') => {
     try {
       await moveScheduledExercise(id, direction)
@@ -506,20 +517,27 @@ export function TrainingView() {
           ) : (
             <ul>
               {todayExercises.map((exercise, index) => (
-                <li key={exercise.id} className="food-item">
-                  <div className="food-details">
-                    <div className="food-name workout-exercise-name">{index + 1}. {exercise.exercise_name}{!exercise.completed && getExerciseWorkedWeight(exercise) !== null && <span className="today-workout-total">{formatWorkedWeight(getExerciseWorkedWeight(exercise)!)}</span>}</div>
-                    <div className="food-info">
+                <li key={exercise.id} className="food-item today-exercise-item" onClick={(event) => {
+                  if (exercise.parameters_locked && !exercise.completed) return
+                  if ((event.target as HTMLElement).closest('button, input, select, textarea, a, label, .workout-exercise-fullscreen')) return
+                  toggleTodayExercise(exercise.id)
+                }}>
+                  <div className="food-details today-exercise-details">
+                    <div className="food-name workout-exercise-name">{index + 1}. {exercise.exercise_name}{expandedTodayExercises.has(exercise.id) && !exercise.completed && getExerciseWorkedWeight(exercise) !== null && <span className="today-workout-total">{formatWorkedWeight(getExerciseWorkedWeight(exercise)!)}</span>}</div>
+                    {expandedTodayExercises.has(exercise.id) && <div className="food-info">
                       {exercise.category} · {exercise.exercise_type} · Таймер отдыха: {exercise.rest_timer_enabled || exercise.drop_set_enabled ? 'включен' : 'выключен'}
                       {exercise.double_volume && ' · Объём работы: двойной'}
-                    </div>
+                    </div>}
                     <WorkoutExerciseFields
                       exercise={exercise}
                       showExecutionControls
+                      detailsExpanded={expandedTodayExercises.has(exercise.id)}
+                      onToggleDetails={() => toggleTodayExercise(exercise.id)}
+                      onExerciseStarted={() => setExpandedTodayExercises((previous) => new Set(previous).add(exercise.id))}
                       onSave={(patch) => updateScheduledExercise(exercise.id, patch)}
                     />
                   </div>
-                  {exercise.completed && <div className="food-actions"><button type="button" className="delete-button" onClick={() => void handleDeleteCompletedToday(exercise)} aria-label={`Удалить выполненное упражнение ${exercise.exercise_name}`} title="Удалить выполненное упражнение">×</button></div>}
+                  {exercise.completed && expandedTodayExercises.has(exercise.id) && <div className="food-actions"><button type="button" className="delete-button" onClick={() => void handleDeleteCompletedToday(exercise)} aria-label={`Удалить выполненное упражнение ${exercise.exercise_name}`} title="Удалить выполненное упражнение">×</button></div>}
                 </li>
               ))}
             </ul>
@@ -928,10 +946,10 @@ export function TrainingView() {
                       </div>
                       <fieldset className="copy-drop-set-row copy-workout-first-set" disabled={copySaving}>
                         <legend>{exercise.drop_set_enabled ? 'Подход 1' : 'Параметры упражнения'}</legend>
-                        {exercise.exercise_type === 'Свободные веса / в блоке' && <label>Вес, кг{renderCopyField(exercise, 'weight', 'Вес', exercise.weight_kg)}</label>}
-                        <label>Повторения{renderCopyField(exercise, 'repetitions', 'Повторения', exercise.repetitions)}</label>
-                        <label>Подходы{renderCopyField(exercise, 'sets', 'Подходы', exercise.sets)}</label>
-                        <label>Отдых{renderCopyField(exercise, 'restDuration', 'Отдых', exercise.rest_duration)}</label>
+                        {exercise.exercise_type === 'Свободные веса / в блоке' && <label className="workout-weight-field">Вес, кг{renderCopyField(exercise, 'weight', 'Вес', exercise.weight_kg)}</label>}
+                        <label className="workout-repetitions-field">Повторения{renderCopyField(exercise, 'repetitions', 'Повторения', exercise.repetitions)}</label>
+                        <label className="workout-sets-field">Подходы{renderCopyField(exercise, 'sets', 'Подходы', exercise.sets)}</label>
+                        <label className="workout-rest-field">Отдых{renderCopyField(exercise, 'restDuration', 'Отдых', exercise.rest_duration)}</label>
                       </fieldset>
                       {exercise.drop_set_enabled && getCopyDropRows(draft).length > 0 && (
                         <div className="copy-drop-set-list" aria-label={`Дополнительные подходы: ${exercise.exercise_name}`}>
@@ -949,15 +967,15 @@ export function TrainingView() {
                               <fieldset key={rowIndex} className="copy-drop-set-row" disabled={copySaving}>
                                 <legend>Подход {rowIndex + 2}</legend>
                                 {exercise.exercise_type === 'Свободные веса / в блоке' && (
-                                  <label>Вес, кг<input type="text" inputMode="decimal" value={row.weight}
+                                  <label className="workout-weight-field">Вес, кг<input type="text" inputMode="decimal" value={row.weight}
                                     onChange={(event) => change('weight', event.target.value.replace(/[^\d,.]/g, ''))} /></label>
                                 )}
-                                <label>Повторения<input type="text" inputMode="numeric" value={row.repetitions}
+                                <label className="workout-repetitions-field">Повторения<input type="text" inputMode="numeric" value={row.repetitions}
                                   onChange={(event) => change('repetitions', event.target.value.replace(/\D/g, ''))} /></label>
-                                <label className="copy-drop-set-remaining-label">Подходы<input className="copy-drop-set-remaining" type="text"
+                                <label className="copy-drop-set-remaining-label workout-sets-field">Подходы<input className="copy-drop-set-remaining" type="text"
                                   value={Math.max(0, Number(draft.sets) - rowIndex - 1)} disabled
                                   aria-label={`Оставшиеся подходы после подхода ${rowIndex + 1}`} /></label>
-                                <label>Отдых<input type="text" inputMode="numeric" value={row.restDuration} placeholder="ММ:СС" maxLength={5}
+                                <label className="workout-rest-field">Отдых<input type="text" inputMode="numeric" value={row.restDuration} placeholder="ММ:СС" maxLength={5}
                                   onChange={(event) => change('restDuration', event.target.value.replace(/[^\d:]/g, ''))}
                                   onBlur={(event) => change('restDuration', maskRestDurationInput(event.target.value))} /></label>
                               </fieldset>
@@ -989,10 +1007,10 @@ export function TrainingView() {
                         <td>{exercise.exercise_name}{exercise.double_volume && <DoubleVolumeIcon />}{exercise.drop_set_enabled && <small className="drop-set-heading"> · Дроп сет</small>}
                         </td>
                         <td>{exercise.category}</td>
-                        <td>{renderCopyField(exercise, 'weight', 'Вес', exercise.weight_kg)}</td>
-                        <td>{renderCopyField(exercise, 'repetitions', 'Повторения', exercise.repetitions)}</td>
-                        <td>{renderCopyField(exercise, 'sets', 'Подходы', exercise.sets)}</td>
-                        <td>{renderCopyField(exercise, 'restDuration', 'Отдых', exercise.rest_timer_enabled || exercise.drop_set_enabled ? exercise.rest_duration || '—' : 'Выключен')}</td>
+                        <td className="workout-value-weight">{renderCopyField(exercise, 'weight', 'Вес', exercise.weight_kg)}</td>
+                        <td className="workout-value-repetitions">{renderCopyField(exercise, 'repetitions', 'Повторения', exercise.repetitions)}</td>
+                        <td className="workout-value-sets">{renderCopyField(exercise, 'sets', 'Подходы', exercise.sets)}</td>
+                        <td className="workout-value-rest">{renderCopyField(exercise, 'restDuration', 'Отдых', exercise.rest_timer_enabled || exercise.drop_set_enabled ? exercise.rest_duration || '—' : 'Выключен')}</td>
                       </tr>
                     )))}
                   </tbody>
@@ -1076,6 +1094,9 @@ export function TrainingView() {
 type WorkoutExerciseFieldsProps = {
   exercise: ScheduledExercise
   showExecutionControls?: boolean
+  detailsExpanded?: boolean
+  onToggleDetails?: () => void
+  onExerciseStarted?: () => void
   onSave: (patch: ScheduledExercisePatch) => Promise<void>
 }
 
@@ -1183,7 +1204,7 @@ function getSavedExerciseParametersDraft(exerciseId: string): ExerciseParameters
   }
 }
 
-function WorkoutExerciseFields({ exercise, showExecutionControls = false, onSave }: WorkoutExerciseFieldsProps) {
+function WorkoutExerciseFields({ exercise, showExecutionControls = false, detailsExpanded = true, onToggleDetails, onExerciseStarted, onSave }: WorkoutExerciseFieldsProps) {
   const [parametersDraft] = useState<ExerciseParametersDraft | null>(() => getSavedExerciseParametersDraft(exercise.id))
   const [editing, setEditing] = useState(Boolean(parametersDraft))
   const [weight, setWeight] = useState(parametersDraft?.weight ?? exercise.weight_kg?.toString() ?? '')
@@ -1207,14 +1228,88 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, onSave
       ? { ...savedExecution, started: true, remainingSets: 0, restEndsAt: null, completed: true }
       : savedExecution
   })
-  const [currentTime, setCurrentTime] = useState(0)
+  const [currentTime, setCurrentTime] = useState(() => Date.now())
+  const [fullscreenDismissed, setFullscreenDismissed] = useState(false)
+  const [diagonalPattern, setDiagonalPattern] = useState('')
+  const fullscreenRef = useRef<HTMLDivElement>(null)
+  const fullscreenActive = showExecutionControls && execution.started && !execution.completed && !fullscreenDismissed
   const currentSet = getExerciseSet(exercise, execution.remainingSets)
   const activeDropSet = showExecutionControls && execution.started && !execution.completed ? currentSet : null
   const nextDropSet = activeDropSet && execution.setInProgress
     ? getExerciseSet(exercise, execution.remainingSets - 1) : null
+  const reserveNextDropSetSpace = showExecutionControls && execution.started && !execution.completed && exercise.drop_set_enabled
   const restSeconds = execution.restEndsAt === null
     ? null
-    : currentTime === 0 ? 0 : Math.max(0, Math.ceil((execution.restEndsAt - currentTime) / 1000))
+    : Math.max(0, Math.ceil((execution.restEndsAt - currentTime) / 1000))
+
+  useEffect(() => {
+    if (!fullscreenActive || WORKOUT_BACKGROUND_VARIANT !== 'diagonal' || diagonalPattern) return
+    const controller = new AbortController()
+    void fetch(`${import.meta.env.BASE_URL}images/workout-speed-lines.svg`, { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error('Не удалось загрузить узор тренировки')
+        return response.text()
+      })
+      .then(setDiagonalPattern)
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) console.error('Не удалось загрузить узор тренировки', error)
+      })
+    return () => controller.abort()
+  }, [fullscreenActive, diagonalPattern])
+
+  useEffect(() => {
+    if (!fullscreenActive) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setFullscreenDismissed(true)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [fullscreenActive])
+
+  useEffect(() => {
+    if (!fullscreenActive) return
+    const container = fullscreenRef.current
+    if (!container) return
+    let frame = 0
+    const updateMask = () => {
+      const bounds = container.getBoundingClientRect()
+      if (!bounds.width || !bounds.height) return
+      const rectangles = [...container.querySelectorAll('input, button, select, textarea')].map((element) => {
+        const rect = element.getBoundingClientRect()
+        const x = (rect.left - bounds.left) / bounds.width * 1000
+        const y = (rect.top - bounds.top) / bounds.height * 1000
+        const width = rect.width / bounds.width * 1000
+        const height = rect.height / bounds.height * 1000
+        return `<rect x="${x}" y="${y}" width="${width}" height="${height}" fill="black"/>`
+      }).join('')
+      const mask = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" preserveAspectRatio="none"><rect width="1000" height="1000" fill="white"/>${rectangles}</svg>`
+      container.style.setProperty('--workout-pattern-mask', `url("data:image/svg+xml,${encodeURIComponent(mask)}")`)
+    }
+    const schedule = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(updateMask)
+    }
+    const resizeObserver = new ResizeObserver(schedule)
+    const observeControls = () => {
+      resizeObserver.disconnect()
+      resizeObserver.observe(container)
+      container.querySelectorAll('input, button, select, textarea').forEach((element) => resizeObserver.observe(element))
+      schedule()
+    }
+    const mutationObserver = new MutationObserver(observeControls)
+    mutationObserver.observe(container, { childList: true, subtree: true })
+    container.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', schedule)
+    observeControls()
+    return () => {
+      cancelAnimationFrame(frame)
+      resizeObserver.disconnect()
+      mutationObserver.disconnect()
+      container.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', schedule)
+      container.style.removeProperty('--workout-pattern-mask')
+    }
+  }, [fullscreenActive])
 
   useEffect(() => {
     if (!showExecutionControls) return
@@ -1305,6 +1400,8 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, onSave
     setSaveError(null)
     try {
       await onSave({ parameters_locked: true })
+      setFullscreenDismissed(false)
+      onExerciseStarted?.()
       setExecution({
         started: true,
         setInProgress: true,
@@ -1397,10 +1494,14 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, onSave
     }
   }
 
-  return (
-    <div className="workout-exercise-form">
-      {(editing || exercise.drop_set_enabled) && (
-        <label className="toggle drop-set-toggle">
+  const content = (
+    <div ref={fullscreenRef} data-workout-background={fullscreenActive ? WORKOUT_BACKGROUND_VARIANT : undefined} className={`workout-exercise-form${showExecutionControls && execution.started && !execution.completed ? ' workout-exercise-active' : ''}${fullscreenActive ? ' workout-exercise-fullscreen' : ''}`} role={fullscreenActive ? 'dialog' : undefined} aria-modal={fullscreenActive || undefined} aria-label={fullscreenActive ? `Выполнение: ${exercise.exercise_name}` : undefined}>
+
+      {fullscreenActive && <div className="workout-diagonal-layer" aria-hidden="true" dangerouslySetInnerHTML={{ __html: diagonalPattern }} />}
+      {fullscreenActive && <header className="workout-fullscreen-header"><h2 title={exercise.exercise_name}>{exercise.exercise_name}</h2></header>}
+      {showExecutionControls && execution.started && !execution.completed && fullscreenDismissed && <button type="button" className="ghost compact workout-fullscreen-reopen" onClick={() => setFullscreenDismissed(false)}>На весь экран</button>}
+      {(editing || exercise.drop_set_enabled) && !(showExecutionControls && execution.started && !execution.completed) && (
+        <label className="toggle drop-set-toggle" onClick={(event) => event.stopPropagation()}>
           <input
             type="checkbox"
             checked={editing ? dropSetEnabled : exercise.drop_set_enabled === true}
@@ -1416,7 +1517,7 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, onSave
       {editing && dropSetEnabled && <p className="drop-set-heading">Подход 1</p>}
       <div className="workout-exercise-fields">
         {exercise.exercise_type === 'Свободные веса / в блоке' && (
-          <label>
+          <label className="workout-weight-field">
             <span className="workout-field-title">
               Вес снаряда
               {exercise.double_volume && <DoubleVolumeIcon />}
@@ -1430,14 +1531,14 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, onSave
               placeholder="0,0"
               disabled={!editing || saving || exercise.parameters_locked}
             />
-            {nextDropSet?.weight_kg !== null && nextDropSet && (
-              <span className="drop-set-next-value">({formatWeight(nextDropSet.weight_kg!)} кг)</span>
+            {(reserveNextDropSetSpace || (nextDropSet && nextDropSet.weight_kg !== null)) && (
+              <span className={`drop-set-next-value${nextDropSet?.weight_kg == null ? ' drop-set-next-placeholder' : ''}`} aria-hidden={nextDropSet?.weight_kg == null}>{nextDropSet?.weight_kg == null ? '\u00a0' : `(${formatWeight(nextDropSet.weight_kg)} кг)`}</span>
             )}
             </span>
           </label>
         )}
-        <label>
-          Повторения
+        <label className="workout-repetitions-field">
+          <span className="workout-field-title">Повторения</span>
           <span className="workout-input-with-next">
           <input
             type="text"
@@ -1447,16 +1548,16 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, onSave
             placeholder="0"
             disabled={!editing || saving || exercise.parameters_locked}
           />
-          {nextDropSet && <span className="drop-set-next-value">({nextDropSet.repetitions})</span>}
+          {(reserveNextDropSetSpace || nextDropSet) && <span className={`drop-set-next-value${nextDropSet ? '' : ' drop-set-next-placeholder'}`} aria-hidden={!nextDropSet}>{nextDropSet ? `(${nextDropSet.repetitions})` : '\u00a0'}</span>}
           </span>
         </label>
-        <label>
-          Подходы
+        <label className="workout-sets-field">
+          <span className="workout-field-title">Подходы</span>
           <input
             type="text"
             inputMode="numeric"
-            value={editing ? sets : exercise.sets?.toString() ?? ''}
-            aria-label="Подходы"
+            value={editing ? sets : showExecutionControls && execution.started && !execution.completed ? String(execution.remainingSets) : exercise.sets?.toString() ?? ''}
+            aria-label={showExecutionControls && execution.started && !execution.completed ? 'Осталось подходов' : 'Подходы'}
             maxLength={1}
             onChange={(event) => setSets(event.currentTarget.value.replace(/\D/g, ''))}
             placeholder="0"
@@ -1464,13 +1565,14 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, onSave
           />
         </label>
         {(exercise.rest_timer_enabled || (editing ? dropSetEnabled : exercise.drop_set_enabled)) && (
-          <label>
-            Время между подходами
+          <label className="workout-rest-field">
+            <span className="workout-field-title">Время между подходами</span>
             <span className="workout-input-with-next">
             <input
               type="text"
               inputMode="numeric"
-              value={editing ? restDuration : formatRestDuration(activeDropSet?.rest_duration ?? exercise.rest_duration)}
+              value={editing ? restDuration : showExecutionControls && restSeconds !== null ? formatCountdown(restSeconds) : formatRestDuration(activeDropSet?.rest_duration ?? exercise.rest_duration)}
+              aria-label={showExecutionControls && restSeconds !== null ? 'Осталось времени отдыха' : 'Время между подходами'}
               onKeyDown={(event) => {
                 if (!editing || saving || exercise.parameters_locked) return
                 const input = event.currentTarget
@@ -1505,7 +1607,7 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, onSave
               maxLength={5}
               disabled={!editing || saving || exercise.parameters_locked}
             />
-            {nextDropSet && <span className="drop-set-next-value">({nextDropSet.rest_duration})</span>}
+            {(reserveNextDropSetSpace || nextDropSet) && <span className={`drop-set-next-value${nextDropSet ? '' : ' drop-set-next-placeholder'}`} aria-hidden={!nextDropSet}>{nextDropSet ? `(${nextDropSet.rest_duration})` : '\u00a0'}</span>}
             </span>
           </label>
         )}
@@ -1522,18 +1624,18 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, onSave
                 <legend>Подход {index + 2}</legend>
                 <div className="workout-exercise-fields">
                   {exercise.exercise_type === 'Свободные веса / в блоке' && (
-                    <label>
+                    <label className="workout-weight-field">
                       Вес снаряда, кг
                       <input type="text" inputMode="decimal" value={row.weight}
                         onChange={(event) => change('weight', event.target.value.replace(/[^\d,.]/g, ''))} />
                     </label>
                   )}
-                  <label>
+                  <label className="workout-repetitions-field">
                     Повторения
                     <input type="text" inputMode="numeric" value={row.repetitions}
                       onChange={(event) => change('repetitions', event.target.value.replace(/\D/g, ''))} />
                   </label>
-                  <label>
+                  <label className="workout-rest-field">
                     Отдых после подхода
                     <input type="text" inputMode="text" value={row.restDuration} placeholder="ММ:СС" maxLength={5}
                       onChange={(event) => change('restDuration', maskRestDurationInput(event.target.value))} />
@@ -1575,11 +1677,7 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, onSave
             <div className="exercise-set-status">
               {currentSet && (
                 <div className="drop-set-current" aria-live="polite">
-                  <strong>Подход {(exercise.sets ?? 0) - execution.remainingSets + 1} из {exercise.sets}</strong>
-                  <span>
-                    {currentSet.weight_kg !== null && `Вес снаряда ${formatWeight(currentSet.weight_kg)} кг · `}
-                    Повторения {currentSet.repetitions}
-                  </span>
+                  <strong>Подход <span className="workout-active-number workout-active-sets">{(exercise.sets ?? 0) - execution.remainingSets + 1}</span> из <span className="workout-active-number workout-active-sets">{exercise.sets}</span></strong>
                 </div>
               )}
               <button
@@ -1590,20 +1688,21 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, onSave
               >
                 Закончить подход
               </button>
-              <p className="remaining-sets">
-                Осталось подходов: <strong>{execution.remainingSets}</strong>
-              </p>
-              {restSeconds !== null && (
-                <p className="rest-countdown" aria-live="polite">
-                  Отдых: {formatCountdown(restSeconds)}
-                </p>
-              )}
             </div>
           )}
         </div>
       )}
     </div>
   )
+  const portalTarget = document.querySelector('.cabinet')
+  const isActive = execution.started && !execution.completed
+  const controls = showExecutionControls && !isActive && (
+    <div className="today-exercise-compact-actions">
+      {!detailsExpanded && <button type="button" className="edit-button today-exercise-start" aria-label={`Начать упражнение ${exercise.exercise_name}`} title={exercise.completed ? 'Упражнение выполнено' : 'Начать упражнение'} disabled={exercise.completed || exercise.parameters_locked || saving || editing} onClick={() => void handleStartExercise()}>▶</button>}
+      {!detailsExpanded && <button type="button" className="today-exercise-expand" aria-expanded={false} aria-label={`Развернуть ${exercise.exercise_name}`} title="Развернуть" onClick={onToggleDetails}>▾</button>}
+    </div>
+  )
+  return <>{controls}{(!showExecutionControls || detailsExpanded || isActive) && (fullscreenActive && portalTarget ? createPortal(content, portalTarget) : content)}{!detailsExpanded && saveError && <p className="banner error" role="alert">{saveError}</p>}</>
 }
 
 function formatRestDuration(value: string | null) {

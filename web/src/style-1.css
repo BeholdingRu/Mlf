@@ -249,6 +249,10 @@
   letter-spacing: 0.045em;
 }
 
+:root[data-interface-style='style-1'] .cabinet .workout-fullscreen-header h2 {
+  font-weight: 900;
+}
+
 :root[data-interface-style='style-1'] .cabinet .topbar {
   position: relative;
   min-height: 68px;

@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="diagonal-long-fade" gradientUnits="userSpaceOnUse" x1="20" y1="500" x2="230" y2="290">
+      <stop offset="0" stop-color="#fff" stop-opacity="0" />
+      <stop offset=".24" stop-color="#fff" stop-opacity="0.07188" />
+      <stop offset=".72" stop-color="#fff" stop-opacity="0.07188" />
+      <stop offset="1" stop-color="#fff" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+  <g fill="#fff">
+    <!-- A few light strokes in the upper left. -->
+    <path opacity="0.0575" d="M-24 133 50 59l1.5 1.5-74 74zM7 155 43 119l1.2 1.2-36 36zM-22 204 47 135l1.5 1.5-69 69z"/>
+    <!-- The main upper-right grouping extends beyond the edge. -->
+    <path opacity="0.08625" d="M246 48 320-26l2 2-74 74zM272 57l94-94 2 2-94 94zM290 72 402-40l2 2L292 74z"/>
+    <path opacity="0.14375" d="M302 66 390-22h13L315 66zM337 91l81-81 5 5-81 81zM354 118l73-73 2 2-73 73z"/>
+    <path opacity="0.115" d="m347 158 90-90-8 17-70 70zM363 188l62-62-8 15-46 46zM324 127l53-53 1.5 1.5-53 53z"/>
+    <!-- Small isolated groups on the right, with an open centre. -->
+    <path opacity="0.0575" d="m367 294 45-45 1.5 1.5-45 45zM375 318l49-49 1.5 1.5-49 49zM381 344l53-53 1.5 1.5-53 53z"/>
+    <path opacity="0.08625" d="m356 522 57-57 2 2-57 57zM367 535l61-61 1.5 1.5-61 61zM379 547l55-55 2 2-55 55zM385 564l45-45 4 4-45 45z"/>
+    <!-- Light lower-left strokes precede the larger corner composition. -->
+    <path opacity="0.07188" d="m-15 619 62-62 1.5 1.5-62 62zM-8 641l81-81 2 2-81 81zM-27 677l55-55 1.5 1.5-55 55z"/>
+    <!-- Lower right, separate from the bottom-left group. -->
+    <path opacity="0.07188" d="m344 699 75-75 1.5 1.5-75 75zM359 712l76-76 2 2-76 76zM374 731l68-68 1.5 1.5-68 68z"/>
+    <path opacity="0.115" d="m365 759 76-76-5 12-61 61zM382 779l63-63-4 12-51 51z"/>
+    <!-- Main lower-left grouping of alternating broad wedges and fine lines. -->
+    <path opacity="0.115" d="M-38 844 78 728l2 2-116 116zM-23 858 98 737l1.5 1.5-121 121zM-8 870 108 754l2 2L-6 872z"/>
+    <path opacity="0.12937" d="m-25 900 124-124 13-4-123 123zM21 881l91-91 14-4-92 92zM51 889l75-75 12-3-74 74z"/>
+    <path opacity="0.08625" d="m32 844 83-83 1.5 1.5-83 83zM65 851l104-104 1.5 1.5-104 104zM88 861l84-84 1.5 1.5-84 84zM113 872l70-70 2 2-70 70z"/>
+    <path opacity="0.14375" d="m138 861 72-72 13-4-72 72zM229 882l81-81 11-3-80 80z"/>
+    <!-- Secondary clusters distribute the motion over the full page. -->
+    <g class="diagonal-detail">
+      <path fill-opacity="0.0575" d="M-24 79 46 9l.8.8-70 70zM-10 87 49 28l1 1-59 59zM5 92 44 53l1 1-39 39zM25 67 70 22l1 1-45 45z"/>
+      <path fill-opacity="0.08625" d="M114 101 201 14l1.5 1.5-87 87zM129 111 211 29l1 1-82 82zM146 116l64-64 1 1-64 64zM158 126l45-45 1 1-45 45z"/>
+      <path fill-opacity="0.07188" d="M221 210l88-88 1.5 1.5-88 88zM235 219l75-75 1 1-75 75zM250 228l67-67 1.2 1.2-67 67zM275 225l44-44 1 1-44 44z"/>
+      <path fill-opacity="0.10063" d="m294 292 79-79-5 12-67 67zM313 295l50-50 1.5 1.5-50 50zM324 307l57-57 1 1-57 57zM338 317l52-52 1.5 1.5-52 52z"/>
+      <path fill-opacity="0.07188" d="M-14 373l72-72 1 1-72 72zM0 383l63-63 1.5 1.5-63 63zM16 390l48-48 1 1-48 48zM25 404l58-58 1 1-58 58z"/>
+      <path fill-opacity="0.08625" d="m307 449 95-95-4 11-84 84zM325 453l66-66 1.5 1.5-66 66zM339 465l62-62 1 1-62 62zM352 478l58-58 1 1-58 58z"/>
+      <path fill-opacity="0.07188" d="M-18 529l76-76 1.5 1.5-76 76zM-4 540l71-71 1 1-71 71zM11 549l61-61 1 1-61 61zM25 558l53-53 1.5 1.5-53 53z"/>
+      <path fill-opacity="0.07188" d="m177 696 91-91 1.5 1.5-91 91zM190 707l88-88 1 1-88 88zM207 715l72-72 1 1-72 72zM227 718l51-51 1 1-51 51z"/>
+      <path fill-opacity="0.10063" d="m258 816 90-90-5 12-78 78zM274 819l79-79 1 1-79 79zM291 827l66-66 1.5 1.5-66 66zM312 830l48-48 1 1-48 48z"/>
+    </g>
+    <!-- The central lines are deliberately dimmer than the edge accents. -->
+    <g class="diagonal-center">
+      <path fill="url(#diagonal-long-fade)" d="M20 500 230 290l1.4 1.4-210 210zM29 515 239 305l.8.8-210 210z"/>
+      <path fill-opacity="0.07188" d="M78 337l71-71 1 1-71 71zM91 344l65-65 1 1-65 65zM105 350l54-54 1.5 1.5-54 54zM120 355l40-40 1 1-40 40z"/>
+      <path fill-opacity="0.07188" d="m160 454 83-83 1 1-83 83zM174 463l77-77 1.5 1.5-77 77zM189 471l66-66 1 1-66 66zM205 479l53-53 1 1-53 53z"/>
+      <path fill-opacity="0.08625" d="m126 583 91-91-5 11-79 79zM145 585l69-69 1 1-69 69zM159 594l62-62 1 1-62 62zM173 604l56-56 1.5 1.5-56 56z"/>
+      <path fill-opacity="0.0575" d="m252 580 72-72 1 1-72 72zM266 589l66-66 1 1-66 66zM281 597l54-54 1.5 1.5-54 54zM294 608l49-49 1 1-49 49z"/>
+      <path fill-opacity="0.0575" d="M67 686l59-59 1 1-59 59zM80 697l54-54 1 1-54 54zM94 705l42-42 1 1-42 42z"/>
+    </g>
+  </g>
+</svg>

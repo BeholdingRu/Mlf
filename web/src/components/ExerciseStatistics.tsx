@@ -192,12 +192,12 @@ export function ExerciseStatistics({ exercises, from, to, periodLabel, onClose }
                   <th scope="row">{stat.name}</th>
                   <td>{stat.count}</td>
                   <td>{stat.category}</td>
-                  <td>{stat.averageWeight !== null ? `${formatAverage(stat.averageWeight)} кг` : '—'}</td>
-                  <td>{stat.repetitionsBySet
+                  <td className="workout-value-weight">{stat.averageWeight !== null ? `${formatAverage(stat.averageWeight)} кг` : '—'}</td>
+                  <td className="workout-value-repetitions">{stat.repetitionsBySet
                     ? stat.repetitionsBySet.map((value) => value === null ? '—' : formatAverage(value)).join(' \\ ')
                     : stat.averageRepetitions !== null ? formatAverage(stat.averageRepetitions) : '—'}</td>
-                  <td>{stat.averageSets !== null ? formatAverage(stat.averageSets) : '—'}</td>
-                  <td>{stat.averageRestSeconds !== null ? formatDuration(stat.averageRestSeconds) : '—'}</td>
+                  <td className="workout-value-sets">{stat.averageSets !== null ? formatAverage(stat.averageSets) : '—'}</td>
+                  <td className="workout-value-rest">{stat.averageRestSeconds !== null ? formatDuration(stat.averageRestSeconds) : '—'}</td>
                 </tr>
               ))}
             </tbody>
