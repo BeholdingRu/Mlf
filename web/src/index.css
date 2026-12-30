@@ -4464,7 +4464,81 @@ nav {
   cursor: pointer;
 }
 
-.today-exercise-item { cursor: pointer; }
+.today-exercise-item { position: relative; isolation: isolate; cursor: pointer; }
+
+.today-exercise-completed::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(135deg, transparent 0 11px, rgb(174 184 191 / 10%) 11px 13px),
+    repeating-linear-gradient(45deg, transparent 0 11px, rgb(174 184 191 / 10%) 11px 13px);
+}
+
+.cabinet .today-exercise-item.today-exercise-completed .today-exercise-start:disabled {
+  color: #d3dade;
+  border-color: #8d999f;
+  background: linear-gradient(180deg, #59636a, #343d42);
+}
+
+:root .cabinet .today-exercise-item:not(.today-exercise-completed) .today-exercise-start,
+:root .cabinet .today-exercise-item:not(.today-exercise-completed) .today-exercise-start:hover:not(:disabled) {
+  color: #d6f5dc;
+  border-color: #75b282;
+  background: linear-gradient(180deg, #568360, #315c3d);
+}
+
+.today-exercise-completed.today-exercise-expanded::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  cursor: pointer;
+}
+
+.today-exercise-completed.today-exercise-expanded > .food-actions {
+  position: relative;
+  z-index: 3;
+}
+
+@media (max-width: 768px) {
+  .today-workout .today-exercise-expanded {
+    gap: 5px;
+    padding: 7px;
+  }
+
+  .today-exercise-expanded .today-exercise-details > .workout-exercise-name {
+    min-height: 0;
+    padding-right: 0;
+    margin-bottom: 2px;
+  }
+
+  .today-exercise-expanded .food-info {
+    gap: 2px 5px;
+    line-height: 1.25;
+  }
+
+  .today-exercise-expanded .workout-exercise-form { gap: 4px; }
+  .today-exercise-expanded .workout-exercise-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 6px;
+    margin-top: 4px;
+  }
+
+  .today-exercise-expanded .workout-exercise-fields label {
+    grid-template-rows: auto auto;
+    gap: 2px;
+    line-height: 1.2;
+  }
+
+  .today-exercise-expanded .workout-exercise-fields input { padding: 4px 6px; }
+  .today-exercise-completed.today-exercise-expanded .drop-set-toggle { min-height: 0; padding: 2px 0; }
+  .today-exercise-expanded .exercise-execution { gap: 4px; padding-top: 0; }
+  .today-exercise-expanded .worked-weight { padding: 4px 6px; }
+}
 
 .today-exercise-compact-actions button {
   display: grid;
@@ -4691,6 +4765,23 @@ nav {
 .workout-exercise-actions {
   display: flex;
   justify-content: flex-end;
+}
+
+.workout-exercise-actions > .workout-exercise-edit {
+  width: 100%;
+}
+
+@media (min-width: 769px) {
+  .today-workout .workout-exercise-start-button {
+    width: 100%;
+  }
+}
+
+.workout-exercise-edit-label {
+  color: inherit;
+  font-style: italic;
+  -webkit-text-stroke: 1.8px #000;
+  paint-order: stroke fill;
 }
 
 .exercise-execution {

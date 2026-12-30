@@ -112,6 +112,8 @@ export function TrainingView() {
   const [exerciseDraft] = useState<ExerciseDraft | null>(getSavedExerciseDraft)
   const [subTab, setSubTab] = useState<TrainingSubTab>(() => getSavedTrainingSubTab(hasTodayExercises))
   const [expandedTodayExercises, setExpandedTodayExercises] = useState<Set<string>>(() => new Set())
+  const todayExerciseElements = useRef(new Map<string, HTMLLIElement>())
+  const exerciseToCenter = useRef<string | null>(null)
   const [selectedCategory, setSelectedCategory] = useState<ExerciseCategory | null>(exerciseDraft?.category ?? null)
   const [name, setName] = useState(exerciseDraft?.name ?? '')
   const [exerciseType, setExerciseType] = useState<ExerciseType>(exerciseDraft?.exerciseType ?? EXERCISE_TYPES[0])
@@ -287,9 +289,12 @@ export function TrainingView() {
   const exercises = selectedCategory
     ? savedExercises.filter((exercise) => exercise.category === selectedCategory)
     : []
-  const todayExercises = scheduledExercises
+  const todayExercisesInPlanOrder = scheduledExercises
     .filter((exercise) => exercise.planned_on === today)
     .sort((a, b) => a.sort_order - b.sort_order)
+  const todayExerciseNumbers = new Map(todayExercisesInPlanOrder.map((exercise, index) => [exercise.id, index + 1]))
+  const todayExercises = [...todayExercisesInPlanOrder]
+    .sort((a, b) => Number(a.completed) - Number(b.completed) || a.sort_order - b.sort_order)
   const completedTodayExercises = todayExercises.filter((exercise) => exercise.completed)
   const todayWorkedWeight = completedTodayExercises.reduce((total, exercise) => total + (getExerciseWorkedWeight(exercise) ?? 0), 0)
   const primarySubTabs: Array<{ id: 'workouts' | 'schedule'; label: string }> = todayExercises.length > 0
@@ -460,12 +465,29 @@ export function TrainingView() {
     }
   }
 
-  const toggleTodayExercise = (id: string) => setExpandedTodayExercises((previous) => {
-    const next = new Set(previous)
-    if (next.has(id)) next.delete(id)
-    else next.add(id)
-    return next
-  })
+  useEffect(() => {
+    const id = exerciseToCenter.current
+    if (!id || !expandedTodayExercises.has(id)) return
+    exerciseToCenter.current = null
+    const frame = requestAnimationFrame(() => {
+      todayExerciseElements.current.get(id)?.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        block: 'center',
+        inline: 'nearest',
+      })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [expandedTodayExercises])
+
+  const toggleTodayExercise = (id: string) => {
+    exerciseToCenter.current = expandedTodayExercises.has(id) ? null : id
+    setExpandedTodayExercises((previous) => {
+      const next = new Set(previous)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
 
   const handleMoveScheduledExercise = async (id: string, direction: 'up' | 'down') => {
     try {
@@ -516,14 +538,14 @@ export function TrainingView() {
             <p className="empty">На сегодня тренировка не запланирована</p>
           ) : (
             <ul>
-              {todayExercises.map((exercise, index) => (
-                <li key={exercise.id} className="food-item today-exercise-item" onClick={(event) => {
+              {todayExercises.map((exercise) => (
+                <li key={exercise.id} ref={(element) => { if (element) todayExerciseElements.current.set(exercise.id, element); else todayExerciseElements.current.delete(exercise.id) }} className={`food-item today-exercise-item${exercise.completed ? ' today-exercise-completed' : ''}${expandedTodayExercises.has(exercise.id) ? ' today-exercise-expanded' : ''}`} onClick={(event) => {
                   if (exercise.parameters_locked && !exercise.completed) return
                   if ((event.target as HTMLElement).closest('button, input, select, textarea, a, label, .workout-exercise-fullscreen')) return
                   toggleTodayExercise(exercise.id)
                 }}>
                   <div className="food-details today-exercise-details">
-                    <div className="food-name workout-exercise-name">{index + 1}. {exercise.exercise_name}{expandedTodayExercises.has(exercise.id) && !exercise.completed && getExerciseWorkedWeight(exercise) !== null && <span className="today-workout-total">{formatWorkedWeight(getExerciseWorkedWeight(exercise)!)}</span>}</div>
+                    <div className="food-name workout-exercise-name">{todayExerciseNumbers.get(exercise.id)}. {exercise.exercise_name}{(exercise.completed || expandedTodayExercises.has(exercise.id)) && getExerciseWorkedWeight(exercise) !== null && <span className="today-workout-total" aria-label={`${exercise.completed ? 'Отработанный' : 'Запланированный'} вес: ${formatWorkedWeight(getExerciseWorkedWeight(exercise)!)}`}>{formatWorkedWeight(getExerciseWorkedWeight(exercise)!)}</span>}</div>
                     {expandedTodayExercises.has(exercise.id) && <div className="food-info">
                       {exercise.category} · {exercise.exercise_type} · Таймер отдыха: {exercise.rest_timer_enabled || exercise.drop_set_enabled ? 'включен' : 'выключен'}
                       {exercise.double_volume && ' · Объём работы: двойной'}
@@ -534,10 +556,15 @@ export function TrainingView() {
                       detailsExpanded={expandedTodayExercises.has(exercise.id)}
                       onToggleDetails={() => toggleTodayExercise(exercise.id)}
                       onExerciseStarted={() => setExpandedTodayExercises((previous) => new Set(previous).add(exercise.id))}
+                      onExerciseCompleted={() => setExpandedTodayExercises((previous) => {
+                        const next = new Set(previous)
+                        next.delete(exercise.id)
+                        return next
+                      })}
                       onSave={(patch) => updateScheduledExercise(exercise.id, patch)}
                     />
                   </div>
-                  {exercise.completed && expandedTodayExercises.has(exercise.id) && <div className="food-actions"><button type="button" className="delete-button" onClick={() => void handleDeleteCompletedToday(exercise)} aria-label={`Удалить выполненное упражнение ${exercise.exercise_name}`} title="Удалить выполненное упражнение">×</button></div>}
+                  {expandedTodayExercises.has(exercise.id) && <div className="food-actions"><button type="button" className="delete-button" onClick={() => void (exercise.completed ? handleDeleteCompletedToday(exercise) : handleDeleteScheduledExercise(exercise.id, exercise.exercise_name))} aria-label={`Удалить ${exercise.completed ? 'выполненное ' : ''}упражнение ${exercise.exercise_name}`} title={exercise.completed ? 'Удалить выполненное упражнение' : 'Удалить упражнение'}>×</button></div>}
                 </li>
               ))}
             </ul>
@@ -1097,6 +1124,7 @@ type WorkoutExerciseFieldsProps = {
   detailsExpanded?: boolean
   onToggleDetails?: () => void
   onExerciseStarted?: () => void
+  onExerciseCompleted?: () => void
   onSave: (patch: ScheduledExercisePatch) => Promise<void>
 }
 
@@ -1204,7 +1232,7 @@ function getSavedExerciseParametersDraft(exerciseId: string): ExerciseParameters
   }
 }
 
-function WorkoutExerciseFields({ exercise, showExecutionControls = false, detailsExpanded = true, onToggleDetails, onExerciseStarted, onSave }: WorkoutExerciseFieldsProps) {
+function WorkoutExerciseFields({ exercise, showExecutionControls = false, detailsExpanded = true, onToggleDetails, onExerciseStarted, onExerciseCompleted, onSave }: WorkoutExerciseFieldsProps) {
   const [parametersDraft] = useState<ExerciseParametersDraft | null>(() => getSavedExerciseParametersDraft(exercise.id))
   const [editing, setEditing] = useState(Boolean(parametersDraft))
   const [weight, setWeight] = useState(parametersDraft?.weight ?? exercise.weight_kg?.toString() ?? '')
@@ -1434,6 +1462,7 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, detail
       }
       setCurrentTime(now)
       setExecution({ ...execution, setInProgress: !completed && !exercise.drop_set_enabled, remainingSets, restEndsAt, completed })
+      if (completed) onExerciseCompleted?.()
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'Не удалось завершить упражнение')
     } finally {
@@ -1653,8 +1682,8 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, detail
             {saving ? 'Сохранение...' : 'Сохранить'}
           </button>
         ) : (
-          <button type="button" className="ghost compact" onClick={handleEdit} disabled={exercise.parameters_locked}>
-            Редактировать
+          <button type="button" className="ghost compact workout-exercise-edit" onClick={handleEdit} disabled={exercise.parameters_locked}>
+            <span className="workout-exercise-edit-label">Редактировать</span>
           </button>
         )}
       </div>}
@@ -1662,7 +1691,7 @@ function WorkoutExerciseFields({ exercise, showExecutionControls = false, detail
         <div className="exercise-execution">
           {(!execution.started || execution.completed) && <button
             type="button"
-            className={execution.completed ? 'primary compact exercise-completed' : 'primary compact'}
+            className={execution.completed ? 'primary compact exercise-completed' : 'primary compact workout-exercise-start-button'}
             onClick={() => void handleStartExercise()}
             disabled={execution.started || exercise.parameters_locked || saving || editing}
           >
